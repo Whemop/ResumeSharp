@@ -426,3 +426,7 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+.vs/ResumeSharp/v17/.suo
+/.vs
+/bin
+/obj
