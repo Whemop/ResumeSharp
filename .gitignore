@@ -2,3 +2,9 @@
 /bin
 /.vs
 /obj/Debug
+obj/ResumeSharp.csproj.nuget.dgspec.json
+obj/project.nuget.cache
+obj/project.assets.json
+obj/Debug/net8.0/rpswa.dswa.cache.json
+obj/Debug/net8.0/ResumeSharp.AssemblyInfoInputs.cache
+obj/Debug/net8.0/ResumeSharp.AssemblyInfo.cs
