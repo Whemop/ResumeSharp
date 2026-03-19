@@ -1,0 +1,44 @@
+{
+  "objective": [
+    "objective",
+    "profile summary",
+    "summary",
+    "about me",
+    "profile"
+  ],
+  "education": [
+    "education"
+  ],
+  "skills": [
+    "skills",
+    "relevant skills"
+  ],
+  "experience": [
+    "experience",
+    "work experience",
+    "job experience",
+    "professional experience"
+  ],
+  "presentations": [
+    "presentations"
+  ],
+  "projects": [
+    "projects",
+    "collegiate projects"
+  ],
+  "awards": [
+    "awards",
+    "honors",
+    "accomplishments",
+    "honors & awards"
+  ],
+  "languages": [
+    "languages"
+  ],
+  "contact": [
+    "contact"
+  ],
+  "reference": [
+    "reference"
+  ]
+}

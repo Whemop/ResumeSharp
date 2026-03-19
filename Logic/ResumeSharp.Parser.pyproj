@@ -3,14 +3,15 @@
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>a38c9957-e21d-47e7-80bc-16c88c69c39a</ProjectGuid>
-    <ProjectHome>.</ProjectHome>
+    <ProjectHome>
+    </ProjectHome>
     <StartupFile>
     </StartupFile>
     <SearchPath>
     </SearchPath>
     <WorkingDirectory>.</WorkingDirectory>
     <OutputPath>.</OutputPath>
-    <Name>Logic</Name>
+    <Name>ResumeSharp.Parser</Name>
     <RootNamespace>Logic</RootNamespace>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -25,6 +26,10 @@
     <Compile Include="extract_text.py" />
     <Compile Include="main.py" />
     <Compile Include="text_preprocess.py" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="header_dictionary.json" />
+    <Content Include="parsed_resume.json" />
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\Python Tools\Microsoft.PythonTools.targets" />
   <!-- Uncomment the CoreCompile target to enable the Build command in

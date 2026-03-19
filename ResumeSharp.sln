@@ -5,7 +5,7 @@ VisualStudioVersion = 17.14.37027.9
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Client", "ResumeSharp.Client\ResumeSharp.Client.csproj", "{CD01473A-EA55-EC7C-CB78-C2476A353901}"
 EndProject
-Project("{888888A0-9F3D-457C-B088-3A5042F75D52}") = "Logic", "Logic\Logic.pyproj", "{A38C9957-E21D-47E7-80BC-16C88C69C39A}"
+Project("{888888A0-9F3D-457C-B088-3A5042F75D52}") = "ResumeSharp.Parser", "Logic\ResumeSharp.Parser.pyproj", "{A38C9957-E21D-47E7-80BC-16C88C69C39A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
