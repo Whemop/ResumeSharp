@@ -1,20 +1,28 @@
 ﻿@inherits LayoutComponentBase
-<div class="page">
+<RadzenLayout>
     <HeadContent>
         <RadzenTheme Theme="material" />
     </HeadContent>
-    <div class="sidebar">
-        <NavMenu />
-    </div>
-
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
+    <RadzenHeader>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0">
+            <RadzenSidebarToggle Click="@(() => sidebarExpanded = !sidebarExpanded)" />
+            <RadzenLabel Text="Resume#" />
+        </RadzenStack>
+    </RadzenHeader>
+    <RadzenSidebar @bind-Expanded="@sidebarExpanded">
+        <RadzenPanelMenu>
+            @* Add Pages to the side menu here! *@
+            <RadzenPanelMenuItem Text="Home" Icon="home" Path="/"/>
+            @*<RadzenPanelMenuItem Text="Counter" Icon="account_box" Path="/counter"/>*@
+        </RadzenPanelMenu>
+    </RadzenSidebar>
+    <RadzenBody>
+        <div class="rz-p-4">
             @Body
-        </article>
-    </main>
-    <RadzenComponents />
-</div>
+        </div>
+    </RadzenBody>
+</RadzenLayout>
+
+@code {
+    bool sidebarExpanded = true;
+}
