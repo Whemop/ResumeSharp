@@ -1,7 +1,33 @@
 ﻿@page "/"
+@inject NavigationManager NavigationManager
 
 <PageTitle>Home</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="rz-p-0 rz-mb-8">
+	<RadzenText TextStyle="TextStyle.H1">Welcome to Resume#!</RadzenText>
+	<RadzenText TextStyle="TextStyle.H3">What would you like to do?</RadzenText>
+</div>
 
-Welcome to your new app.
+
+<RadzenRow JustifyContent="JustifyContent.Normal" AlignItems="AlignItems.Center" Gap="1rem">
+	<RadzenColumn Size="12" SizeLG="4">
+		<RadzenButton Click=@(args => OnClick("/qualifications")) Icon="Upload" Text="Manage Resume(s)" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
+	</RadzenColumn>
+	<RadzenColumn Size="12" SizeLG="4">
+		<RadzenButton Click=@(args => OnClick("/search")) Icon="Search" Text="Search Jobs" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
+	</RadzenColumn>
+	<RadzenColumn Size="12" SizeLG="4">
+		<RadzenButton Click=@(args => OnClick("/tracking")) Icon="Trip" Text="Track Jobs" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
+	</RadzenColumn>
+</RadzenRow>
+
+
+@code 
+{
+	
+	void OnClick(string page)
+	{
+		NavigationManager.NavigateTo(page);
+	}
+
+}
