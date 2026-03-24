@@ -6,6 +6,19 @@ using ResumeApp.Providers;
 using Microsoft.Extensions.Configuration;
 using ResumeApp.Services;
 
+// Added this stuff to test the python interop in place with your stuff. - Nathan
+#region Python.NET Test 
+using Python.Runtime;
+
+Runtime.PythonDLL = "C:\\Users\\USERNAME\\AppData\\Local\\Python\\pythoncore-3.11-64\\python311.dll";
+PythonEngine.Initialize();
+using (Py.GIL())
+{
+    var np = PyModule.Import("numpy");
+    Console.WriteLine("");
+}
+#endregion
+
 // --- Load config from appsettings.json ---
 var config = new ConfigurationBuilder()
     .SetBasePath(Directory.GetCurrentDirectory())
