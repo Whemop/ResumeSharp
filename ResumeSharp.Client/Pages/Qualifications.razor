@@ -1,0 +1,279 @@
+﻿@page "/qualifications"
+
+<PageTitle>Qualifications</PageTitle>
+
+<div class="rz-p-0">
+    <RadzenText TextStyle="TextStyle.H3">Manage Resume</RadzenText>
+    <RadzenText TextStyle="TextStyle.Subtitle1">Upload and manage resumes, or add individual qualifications manually.</RadzenText>
+</div>
+
+@*These cards function like buttons to select which functionality shows on screen*@
+<RadzenStack class="rz-m-3">
+    <RadzenCard Variant="Variant.Outlined">
+        <RadzenText TextStyle="TextStyle.DisplayH5" class="rz-mb-6"><strong>Select Action</strong></RadzenText>
+        <RadzenRow>
+            <RadzenColumn Size="12" SizeMD="4">
+                <RadzenCard Variant="Variant.Filled" @onclick="OnManualClick" Style="cursor: pointer; height: 100%">
+                    <RadzenText TextStyle="TextStyle.H6">Manually Form</RadzenText>
+                    <div class="rz-text-align-center"><RadzenIcon Icon="book_2" Style="--rz-icon-size: 4rem" /></div>
+                    <RadzenText TextStyle="TextStyle.Subtitle2">Fill out the resume form manually.</RadzenText>
+                </RadzenCard>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="4">
+                <RadzenCard Variant="Variant.Filled" @onclick="OnUploadClick" Style="cursor: pointer; height: 100%">
+                    <RadzenText TextStyle="TextStyle.H6">Upload Resume</RadzenText>
+                    <div class="rz-text-align-center"><RadzenIcon Icon="Upload" Style="--rz-icon-size: 4rem" /></div>
+                    <RadzenText TextStyle="TextStyle.Subtitle2">Select to upload a resume.</RadzenText>
+                </RadzenCard>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="4">
+                <RadzenCard Variant="Variant.Filled" @onclick="OnModifyClick" Style="cursor: pointer; height: 100%">
+                    <RadzenText TextStyle="TextStyle.H6">Resume History / Modify Resume</RadzenText>
+                    <div class="rz-text-align-center"><RadzenIcon Icon="Database" Style="--rz-icon-size: 4rem" /></div>
+                    <RadzenText TextStyle="TextStyle.Subtitle2">See and modify previous resumes.</RadzenText>
+                </RadzenCard>
+            </RadzenColumn>
+        </RadzenRow>
+    </RadzenCard>
+    
+    <p>@ButtonClicked</p>
+
+    @*This stack contains the Manual entry sections*@
+    <RadzenStack Visible="@showManual" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap" Gap="1rem" Style="width: 100%" >
+        <RadzenTemplateForm TItem="ResumeForm" Data="@form" Submit=@OnSubmit InvalidSubmit=@OnInvalidSubmit Style="width:100%">
+            <RadzenStack Orientation="Orientation.Vertical" Gap="2rem" Style="width:100%" >
+                
+                @*Contact Info card*@
+                <RadzenCard Variant="Variant.Outlined" Style="width:100%">
+                    <RadzenText>Contact Information</RadzenText>
+                    <RadzenRow AlignItems="AlignItems.Center" >
+                        <RadzenColumn Size="12" SizeSM="6">
+                            <RadzenFormField Text="First Name" Style="width: 100%;">
+                                <ChildContent>
+                                    <RadzenTextBox Name="FirstName" @bind-Value="@form.FirstName" />
+                                </ChildContent>
+                                <Helper>
+                                    <RadzenRequiredValidator Component="FirstName" Text="First Name is required." />
+                                </Helper>
+                            </RadzenFormField>  
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeSM="6">
+                            <RadzenFormField Text="Last Name" Style="width: 100%;">
+                                <ChildContent>
+                                    <RadzenTextBox Name="LastName" @bind-Value="@form.LastName" />
+                                </ChildContent>
+                                <Helper>
+                                    <RadzenRequiredValidator Component="LastName" Text="Last Name is required." />
+                                </Helper>
+                            </RadzenFormField>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeSM="6">
+                            <RadzenFormField Text="Email" Style="width: 100%;">
+                                <ChildContent>
+                                    <RadzenTextBox Name="Email" @bind-Value="@form.Email" />
+                                </ChildContent>
+                                <Helper>
+                                    <RadzenRequiredValidator Component="Email" Text="Email is required." Style="position:absolute" />
+                                    <RadzenEmailValidator Component="Email" Text="Provide a valid email address." />
+                                </Helper>
+                            </RadzenFormField>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeSM="6">
+                            <RadzenFormField Text="Phone Number" Style="width: 100%;">
+                                <ChildContent>
+                                    <RadzenTextBox Name="Phone" @bind-Value="@form.PhoneNum" />
+                                </ChildContent>
+                                <Helper>
+                                    <RadzenRequiredValidator Component="Phone" Text="Phone Number is required." />
+                                    <RadzenDataAnnotationValidator Component="Phone" Style="position: absolute" />  @*unfinished/non-functioning phone# validator*@
+                                </Helper>
+                            </RadzenFormField>
+                        </RadzenColumn>
+                    </RadzenRow>
+                </RadzenCard> 
+                
+                @*Professional Summary card*@
+                <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
+                    <RadzenText>Professional Summary (max @maxLength characters)</RadzenText>
+                    <RadzenTextArea @bind-Value="@form.Summary" @oninput="@(args => form.Summary = $"{args.Value}")" MaxLength="@maxLength" 
+                        Placeholder="Brief overview of your professional and career goals." Style="width: 100%" />
+                    <span style="font-style: italic;">@($"{form.Summary.Length}/{maxLength}")</span>
+                </RadzenCard>
+                
+                @*Education card*@
+                <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
+                    <RadzenText>Education (max @maxLength characters)</RadzenText>
+                    <RadzenRow class="rz-m-0 rz-p-0">
+                        <RadzenColumn Size="10" SizeLG="11">
+                            <RadzenTextArea @bind-Value="@form.Education" @oninput="@(args => form.Education = $"{args.Value}")" MaxLength="@maxLength"
+                                            Placeholder="Add education (e.g. Bachelor of Computer Science and Engineering, Unviversity of Toledo, 2026)." Style="width: 100%" />
+                        </RadzenColumn>
+                        <RadzenColumn Size="1">
+                            <RadzenButton Click=@addEducation Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" />
+                        </RadzenColumn>
+                    </RadzenRow>
+                    <span style="font-style: italic;">@($"{form.Education.Length}/{maxLength}")</span>
+                </RadzenCard>
+
+                @*Experience card*@
+                <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
+                    <RadzenText>Experience (max @maxLength characters)</RadzenText>
+                    <RadzenRow class="rz-m-0 rz-p-0">
+                        <RadzenColumn Size="10" SizeLG="11">
+                            <RadzenTextArea @bind-Value="@form.Experience" @oninput="@(args => form.Experience = $"{args.Value}")" MaxLength="@maxLength"
+                                            Placeholder="Add work experience (e.g. Software Engineer Inter at Google, Spring 2025)." Style="width: 100%" />
+                        </RadzenColumn>
+                        <RadzenColumn Size="1">
+                            <RadzenButton Click=@addExperience Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" />
+                        </RadzenColumn>
+                    </RadzenRow>
+                    <span style="font-style: italic;">@($"{form.Experience.Length}/{maxLength}")</span>
+                </RadzenCard>
+
+                @*Skills card*@
+                <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
+                    <RadzenText>Skills (max @maxLength characters)</RadzenText>
+                    <RadzenRow class="rz-m-0 rz-p-0">
+                        <RadzenColumn Size="10" SizeLG="11">
+                            <RadzenTextArea @bind-Value="@form.Skills" @oninput="@(args => form.Skills = $"{args.Value}")" MaxLength="@maxLength"
+                                            Placeholder="Add list of skills (e.g. Jython, Python, Java)." Style="width: 100%" />
+                        </RadzenColumn>
+                        <RadzenColumn Size="1">
+                            <RadzenButton Click=@addSkills Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" />
+                        </RadzenColumn>
+                    </RadzenRow>
+                    <span style="font-style: italic;">@($"{form.Skills.Length}/{maxLength}")</span>
+                </RadzenCard>
+
+                @*Save/Submit entire resume button*@
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Save Resume" />
+            </RadzenStack>
+        </RadzenTemplateForm>
+
+        @*this is for testing the submit button*@
+        <RadzenText>@savedForm</RadzenText>
+    </RadzenStack>
+
+    @*This stack contains the Upload section(s)*@
+    <RadzenStack Visible="@showUpload" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap">
+        Upload stuff here
+
+    </RadzenStack>
+
+    @*This stack contains the Modify/History sections*@
+    <RadzenStack Visible="@showModify" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap">
+        Modify stuff here
+    </RadzenStack>
+
+</RadzenStack>
+
+
+
+
+@code
+{
+    class ResumeForm
+    {
+        public string FirstName     { get; set; }
+        public string LastName      { get; set; }
+        public string Email         { get; set; }
+        public string PhoneNum      { get; set; }
+        public string Summary       { get; set; }
+        public string Education     { get; set; }
+        public string Experience    { get; set; }
+        public string Skills        { get; set; }
+
+        public ResumeForm()
+        {
+            FirstName = "";
+            LastName = "";
+            Email = "";
+            PhoneNum = "";
+            Summary = "";
+            Education = "";
+            Experience = "";
+            Skills = "";
+        }
+    }
+
+    private int maxLength = 1000;
+
+    private string ButtonClicked = "";
+    private bool showManual = false;
+    private bool showUpload = false;
+    private bool showModify = false;
+
+    private string savedForm = "";
+
+    ResumeForm form = new ResumeForm();
+
+    void OnManualClick()
+    {
+        ButtonClicked = "The Manual Button was clicked.";
+        showUpload = false;
+        showModify = false;
+        showManual = true;
+    }
+
+    void OnUploadClick()
+    {
+        ButtonClicked = "The Upload Button was clicked.";
+        showManual = false;
+        showModify = false;
+        showUpload = true;
+    }
+
+    void OnModifyClick()
+    {
+        ButtonClicked = "The Modify Button was clicked.";
+        showManual = false;
+        showUpload = false;
+        showModify = true;
+    }
+
+    void addEducation()
+    {
+        //code to save only Education section of form
+        //this is just for testing
+        savedForm = "Education section (only) has been submitted: " + form.Education;
+    }
+
+    void addExperience()
+    {
+        //code to save only Experience section of form
+        //this is just for testing
+        savedForm = "Experience section (only) has been submitted: " + form.Experience;
+    }
+
+    void addSkills()
+    {
+        //code to save only Skills section of form
+        //this is just for testing
+        savedForm = "Skills section (only) has been submitted: " + form.Skills;
+    }
+
+    void OnSubmit(ResumeForm args)
+    {
+        //put parsing and saving resume code here
+        //this is just for testing
+        savedForm = "Full resume has been submitted: \n" +
+                    form.FirstName + " " + form.LastName + " \n" +
+                    form.PhoneNum + " " + form.Email + " \n" +
+                    form.Summary + " \n" +
+                    form.Education + " \n" +
+                    form.Experience + " \n" +
+                    form.Skills + " \n";
+    }
+
+    void OnInvalidSubmit(FormInvalidSubmitEventArgs args)
+    {
+        //this is just for testing currently, may expand later
+        savedForm = "Error encountered when submitting";
+    }
+    
+    
+    
+    
+}
+
+
