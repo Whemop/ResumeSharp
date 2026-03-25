@@ -10,7 +10,7 @@ using ResumeApp.Services;
 #region Python.NET Test 
 using Python.Runtime;
 
-Runtime.PythonDLL = "C:\\Users\\USERNAME\\AppData\\Local\\Python\\pythoncore-3.11-64\\python311.dll";
+Runtime.PythonDLL = $"C:\\Users\\{Environment.UserName}\\AppData\\Local\\Python\\pythoncore-3.11-64\\python311.dll";
 PythonEngine.Initialize();
 using (Py.GIL())
 {
