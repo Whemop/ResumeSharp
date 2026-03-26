@@ -10,12 +10,16 @@ using ResumeApp.Services;
 #region Python.NET Test 
 using Python.Runtime;
 
-Runtime.PythonDLL = "C:\\Users\\USERNAME\\AppData\\Local\\Python\\pythoncore-3.11-64\\python311.dll";
+Runtime.PythonDLL = $"C:\\Users\\{Environment.UserName}\\AppData\\Local\\Python\\pythoncore-3.11-64\\python311.dll";
 PythonEngine.Initialize();
 using (Py.GIL())
 {
-    var np = PyModule.Import("numpy");
-    Console.WriteLine("");
+    // NOTES ABOUT IMPORTING FROM A FILE - Nathan (3/25/2026)
+    //  - For the script file (here as ./Scripts/testing.py), the "Copy to Output Directory" property needs to be set to "Copy Always".
+    //  - The path to import statement syntax is from "Path/File.py" to "Path.File".
+    dynamic script = Py.Import("Scripts.testing");
+    dynamic result = script.add(6, 7);
+    Console.WriteLine($"DEBUG: 6 + 7 = {result}");
 }
 #endregion
 
