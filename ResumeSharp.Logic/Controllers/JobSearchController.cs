@@ -22,7 +22,7 @@ namespace ResumeSharp.Logic.Controllers
         public async Task<ActionResult<JobSearchResult>> Search([FromBody] JobSearchQuery query)
         {
             if (query == null || query.Keywords == null || !query.Keywords.Any())
-                return BadRequest("At least on keyword is required.");
+                return BadRequest("At least one keyword is required.");
 
             var result = await _jobSearchService.SearchAsync(query);
             return Ok(result);
