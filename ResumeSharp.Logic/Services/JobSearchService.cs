@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Text;
 using System.Linq;
 using System.Threading.Tasks;
-using ResumeApp.Models;
-using ResumeApp.Providers;
+using ResumeSharp.Shared.Models;
+using ResumeSharp.Logic.Providers;
 using System.IO.IsolatedStorage;
 
-namespace ResumeApp.Services
+namespace ResumeSharp.Logic.Services
 {
     public class JobSearchService
     {

@@ -3,30 +3,32 @@ using System.Collections.Generic;
 using System.Text;
 using System.Net.Http;
 using System.Net.Http.Json;
-using ResumeApp.Models;
+using ResumeSharp.Shared.Models;
 using Microsoft.Extensions.Configuration;
 
-namespace ResumeApp.Providers
+namespace ResumeSharp.Logic.Providers
 {
     public class AdzunaProvider : IJobSearchProvider
     {
         // Store Adzuna Credentials
-        private readonly HttpClient _httpClient; 
+        private readonly IHttpClientFactory _httpClientFactory; 
         private readonly string _appId;
         private readonly string _appKey;
 
         public string ProviderName => "Adzuna";
         public bool IsConfigured => !string.IsNullOrEmpty(_appId) && !string.IsNullOrEmpty(_appKey);
 
-        public AdzunaProvider(HttpClient httpClient, IConfiguration config)
+        public AdzunaProvider(IHttpClientFactory httpClientFactory, IConfiguration config)
         {
-            _httpClient = httpClient; // Save HttpClient
+            _httpClientFactory = httpClientFactory; // Save HttpClient
             _appId = config["ApiKeys:Adzuna:AppId"] ?? string.Empty; // Read API keys from JSON
             _appKey = config["ApiKeys:Adzuna:AppKey"] ?? string.Empty;
         }
 
         public async Task<List<Job>> SearchJobsAsync(JobSearchQuery query)
         {
+            var _httpClient = _httpClientFactory.CreateClient();
+
             // Runs if API keys are missing
             if(!IsConfigured)
             {

@@ -2,27 +2,29 @@
 using System.Collections.Generic;
 using System.Text;
 using System.Net.Http;
-using ResumeApp.Models;
+using ResumeSharp.Shared.Models;
 using Microsoft.Extensions.Configuration;
 
-namespace ResumeApp.Providers
+namespace ResumeSharp.Logic.Providers
 {
     internal class JSearchProvider : IJobSearchProvider
     {
-        private readonly HttpClient _httpClient;
+        private readonly IHttpClientFactory _httpClientFactory;
         private readonly string _apiKey;
 
         public string ProviderName => "JSearch";
         public bool IsConfigured => !string.IsNullOrEmpty(_apiKey);
 
-        public JSearchProvider(HttpClient httpClient, IConfiguration config)
+        public JSearchProvider(IHttpClientFactory httpClientFactory, IConfiguration config)
         {
-            _httpClient = httpClient;
+            _httpClientFactory = httpClientFactory;
             _apiKey = config["ApiKeys:JSearch:ApiKey"] ?? string.Empty;
         }
 
         public async Task<List<Job>> SearchJobsAsync(JobSearchQuery query)
         {
+            var _httpClient = _httpClientFactory.CreateClient();
+
             if (!IsConfigured)
             {
                 Console.WriteLine($"[{ProviderName}] Skipping - not configured.");

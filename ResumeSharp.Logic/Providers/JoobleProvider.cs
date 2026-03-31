@@ -3,28 +3,30 @@ using System.Collections.Generic;
 using System.Text;
 using System.Net.Http;
 using System.Text.Json;
-using ResumeApp.Models;
+using ResumeSharp.Shared.Models;
 using Microsoft.Extensions.Configuration;
 using System.Text.Json.Serialization;
 
-namespace ResumeApp.Providers
+namespace ResumeSharp.Logic.Providers
 {
     internal class JoobleProvider : IJobSearchProvider
     {
-        private readonly HttpClient _httpClient;
+        private readonly IHttpClientFactory _httpClientFactory;
         private readonly string _apiKey;
 
         public string ProviderName => "Jooble";
         public bool IsConfigured => !string.IsNullOrEmpty(_apiKey);
 
-        public JoobleProvider(HttpClient httpClient, IConfiguration config)
+        public JoobleProvider(IHttpClientFactory httpClientFactory, IConfiguration config)
         {
-            _httpClient = httpClient;
+            _httpClientFactory = httpClientFactory;
             _apiKey = config["ApiKeys:Jooble:ApiKey"] ?? string.Empty;
         }
 
         public async Task<List<Job>> SearchJobsAsync(JobSearchQuery query)
         {
+            var _httpClient = _httpClientFactory.CreateClient();
+
             if (!IsConfigured)
             {
                 Console.WriteLine($"[{ProviderName}] Skipping - not configured");
@@ -77,10 +79,10 @@ namespace ResumeApp.Providers
             Title = result.Title,
             Company = result.Company,
             Location = result.Location,
-            Description = result.Snippet,
+            Description = StripHtml(result.Snippet),
             Url = result.Link,
             DatePosted = result.Updated,
-            EmploymentType = result.Type,
+            EmploymentType = string.IsNullOrEmpty(result.Type) ? null : result.Type,
             Salary = string.IsNullOrEmpty(result.Salary) ? null : result.Salary,
             Source = ProviderName
         };
@@ -121,6 +123,13 @@ namespace ResumeApp.Providers
 
             [JsonPropertyName("updated")]
             public string Updated { get; set; }
+        }
+
+        private string StripHtml(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return input;
+            return System.Text.RegularExpressions.Regex.Replace(input, "<.*?>", string.Empty).Trim();
+           
         }
     }
 }

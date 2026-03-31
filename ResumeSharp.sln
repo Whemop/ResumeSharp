@@ -1,13 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.14.37027.9
+# Visual Studio Version 18
+VisualStudioVersion = 18.3.11520.95
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Client", "ResumeSharp.Client\ResumeSharp.Client.csproj", "{CD01473A-EA55-EC7C-CB78-C2476A353901}"
 EndProject
 Project("{888888A0-9F3D-457C-B088-3A5042F75D52}") = "ResumeSharp.Parser", "Logic\ResumeSharp.Parser.pyproj", "{A38C9957-E21D-47E7-80BC-16C88C69C39A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Logic", "API_config\ResumeSharp.Logic.csproj", "{A6E989BA-C2A8-B9E4-11DF-3C5C6DFB28DA}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Logic", "ResumeSharp.Logic\ResumeSharp.Logic.csproj", "{391AAC89-9966-43A9-A3AB-0F566DFC4A0C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Shared", "ResumeSharp.Shared\ResumeSharp.Shared.csproj", "{D5EC6335-FFEA-4BB8-B17B-DC91D3F964CF}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -21,10 +23,14 @@ Global
 		{CD01473A-EA55-EC7C-CB78-C2476A353901}.Release|Any CPU.Build.0 = Release|Any CPU
 		{A38C9957-E21D-47E7-80BC-16C88C69C39A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{A38C9957-E21D-47E7-80BC-16C88C69C39A}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{A6E989BA-C2A8-B9E4-11DF-3C5C6DFB28DA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{A6E989BA-C2A8-B9E4-11DF-3C5C6DFB28DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{A6E989BA-C2A8-B9E4-11DF-3C5C6DFB28DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{A6E989BA-C2A8-B9E4-11DF-3C5C6DFB28DA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{391AAC89-9966-43A9-A3AB-0F566DFC4A0C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{391AAC89-9966-43A9-A3AB-0F566DFC4A0C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{391AAC89-9966-43A9-A3AB-0F566DFC4A0C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{391AAC89-9966-43A9-A3AB-0F566DFC4A0C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D5EC6335-FFEA-4BB8-B17B-DC91D3F964CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D5EC6335-FFEA-4BB8-B17B-DC91D3F964CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D5EC6335-FFEA-4BB8-B17B-DC91D3F964CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D5EC6335-FFEA-4BB8-B17B-DC91D3F964CF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

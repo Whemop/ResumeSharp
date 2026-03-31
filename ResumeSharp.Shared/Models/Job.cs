@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace ResumeApp.Models
+namespace ResumeSharp.Shared.Models
 {
     public class Job
     {

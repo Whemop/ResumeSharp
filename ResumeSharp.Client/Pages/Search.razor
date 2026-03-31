@@ -1,13 +1,147 @@
 ﻿@page "/search"
+@using ResumeSharp.Shared.Models
+@using ResumeSharp.Client.Services
+@inject JobSearchClientService JobSearchService
 
 <PageTitle>Search Jobs</PageTitle>
 
-<div class="rz-p-0">
+<div class="rz-p-0 rz-mb-8">
     <RadzenText TextStyle="TextStyle.H3">Search Jobs</RadzenText>
-    <RadzenText TextStyle="TextStyle.Subtitle1">Search for jobs based on a constructed resume.</RadzenText>
+    <RadzenText TextStyle="TextStyle.Subtitle1">Add your skills and qualifications to search for matching jobs.</RadzenText>
 </div>
 
+<RadzenCard class="rz-mb-4">
+    <RadzenRow Gap="1rem" AlignItems="AlignItems.Start">
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenText TextStyle="TextStyle.Subtitle2">Add a Skill or Qualification</RadzenText>
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                <RadzenTextBox @bind-Value="skillInput" Placeholder="e.g. C#, Project Management, AWS" Style="width: 100%;" @onkeydown="HandleKeyDown" />
+                <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary" Click="AddSkill" />
+            </RadzenStack>
+            <div style="min-height: 2.5rem; margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start;">
+                @foreach (var skill in skills)
+                {
+                    <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
+                        @skill
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => RemoveSkill(skill))" Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
+                    </span>
+                }
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeLG="4">
+            <RadzenText TextStyle="TextStyle.Subtitle2">Location</RadzenText>
+            <RadzenTextBox @bind-Value="locationInput" Placeholder="e.g. New York" Style="width: 100%;" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeLG="2">
+            <RadzenText TextStyle="TextStyle.Subtitle2">&nbsp;</RadzenText>
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="height: 34px;">
+                <RadzenCheckBox @bind-Value="remoteOnly" />
+                <RadzenText>Remote Only</RadzenText>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow class="rz-mt-4">
+        <RadzenColumn Size="12" SizeLG="3">
+            <RadzenButton Text="Search Jobs" Icon="Search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Click="RunSearch" IsBusy="isLoading" Style="width: 100%;" />
+        </RadzenColumn>
+    </RadzenRow>
+</RadzenCard>
 
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" class="rz-mb-4">@errorMessage</RadzenAlert>
+}
 
-under construction.
+@if (searchResult != null)
+{
+    <div class="rz-mb-4">
+        <RadzenRow Gap="0.5rem" AlignItems="AlignItems.Center">
+            @foreach (var summary in searchResult.ProviderSummaries)
+            {
+                <RadzenColumn>
+                    <RadzenBadge Text="@($"{summary.ProviderName}: {summary.ResultCount} results")" BadgeStyle="@(summary.HadError ? BadgeStyle.Danger : BadgeStyle.Success)" />
+                </RadzenColumn>
+            }
+        </RadzenRow>
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-mt-2">Total jobs found: @searchResult.TotalFound</RadzenText>
+    </div>
 
+    <RadzenDataGrid Data="@searchResult.Jobs" TItem="Job" AllowPaging="true" PageSize="10" AllowSorting="true" Style="width: 100%;">
+        <Columns>
+            <RadzenDataGridColumn TItem="Job" Property="Title" Title="Title" Width="200px" />
+            <RadzenDataGridColumn TItem="Job" Property="Company" Title="Company" Width="150px" />
+            <RadzenDataGridColumn TItem="Job" Property="Location" Title="Location" Width="150px" />
+            <RadzenDataGridColumn TItem="Job" Property="EmploymentType" Title="Type" Width="110px" />
+            <RadzenDataGridColumn TItem="Job" Property="Salary" Title="Salary" Width="150px" />
+            <RadzenDataGridColumn TItem="Job" Property="Source" Title="Source" Width="100px" />
+            <RadzenDataGridColumn TItem="Job" Title="Link" Width="80px" Sortable="false">
+                <Template Context="job">
+                    <RadzenLink Text="View" Path="@job.Url" Target="_blank" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Job" Title="Track" Width="100px" Sortable="false">
+                <Template Context="job">
+                    <RadzenButton Text="Track" Icon="Trip" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => TrackJob(job))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+
+@code {
+    private string skillInput = string.Empty;
+    private string locationInput = string.Empty;
+    private bool remoteOnly = false;
+    private bool isLoading = false;
+    private string? errorMessage = null;
+    private JobSearchResult? searchResult = null;
+    private List<string> skills = new();
+
+    private void AddSkill()
+    {
+        var trimmed = skillInput.Trim();
+        if (!string.IsNullOrEmpty(trimmed) && !skills.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+            skills.Add(trimmed);
+        skillInput = string.Empty;
+    }
+
+    private void RemoveSkill(string skill) => skills.Remove(skill);
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddSkill();
+    }
+
+    private void TrackJob(Job job)
+    {
+        // Placeholder - tracking functionality to be implemented with DB
+    }
+
+    private async Task RunSearch()
+    {
+        if (!skills.Any())
+        {
+            errorMessage = "Please add at least one skill or qualification.";
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = null;
+        searchResult = null;
+
+        var query = new JobSearchQuery
+        {
+            Keywords = skills,
+            Location = locationInput,
+            RemoteOnly = remoteOnly,
+            ResultsPerProvider = 10
+        };
+
+        searchResult = await JobSearchService.SearchAsync(query);
+
+        if (searchResult == null)
+            errorMessage = "Search failed. Please check that the API is running and try again.";
+
+        isLoading = false;
+    }
+}
