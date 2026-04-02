@@ -32,6 +32,17 @@
     <script src="_framework/blazor.webassembly.js"></script>
     <script>navigator.serviceWorker.register('service-worker.js');</script>
     <script src="_content/Radzen.Blazor/Radzen.Blazor.min.js"></script>
+    <script>
+        // Persist dark/light mode across navigation and page reloads
+        (function () {
+            const theme = localStorage.getItem("RadzenTheme") || "material";
+            const scheme = localStorage.getItem("RadzenThemeShade") || "default";
+            document.documentElement.setAttribute("data-theme", theme);
+            if (scheme === "dark") {
+                document.documentElement.setAttribute("data-color-scheme", "dark");
+            }
+        })();
+    </script>
 
 </body>
 
