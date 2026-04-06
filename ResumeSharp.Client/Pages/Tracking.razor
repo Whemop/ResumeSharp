@@ -7,9 +7,147 @@
     <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Track status of job applications and their corresponding resume used.</RadzenText>
 </div>
 
-<RadzenCard>
-    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
-        <RadzenIcon Icon="construction" Style="font-size: 2rem; opacity: 0.6;" />
-        <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">This section is under construction. Check back soon.</RadzenText>
-    </RadzenStack>
-</RadzenCard>
+@if (!trackedJobs.Any())
+{
+    <RadzenCard>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+            <RadzenIcon Icon="work_off" Style="font-size: 2rem; opacity: 0.6;" />
+            <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">No jobs tracked yet. Head to the Search page and click Track on a job to get started.</RadzenText>
+        </RadzenStack>
+    </RadzenCard>
+}
+else
+{
+    <div class="rz-mb-4">
+        <RadzenText TextStyle="TextStyle.Body1">Tracking <strong>@trackedJobs.Count</strong> job@(trackedJobs.Count == 1 ? "" : "s")</RadzenText>
+    </div>
+
+    <RadzenDataGrid @ref="grid" Data="@trackedJobs" TItem="TrackedJob" AllowPaging="true" PageSize="10"
+                    AllowSorting="true" EditMode="DataGridEditMode.Single" RowUpdate="@OnRowUpdate" Style="width: 100%;">
+        <Columns>
+            <RadzenDataGridColumn TItem="TrackedJob" Property="Title" Title="Title" Width="180px">
+                <EditTemplate Context="job">
+                    <RadzenTextBox @bind-Value="job.Title" Style="width: 100%;" />
+                </EditTemplate>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Property="Company" Title="Company" Width="140px">
+                <EditTemplate Context="job">
+                    <RadzenTextBox @bind-Value="job.Company" Style="width: 100%;" />
+                </EditTemplate>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Property="Location" Title="Location" Width="130px">
+                <EditTemplate Context="job">
+                    <RadzenTextBox @bind-Value="job.Location" Style="width: 100%;" />
+                </EditTemplate>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Property="Salary" Title="Salary" Width="130px">
+                <EditTemplate Context="job">
+                    <RadzenTextBox @bind-Value="job.Salary" Style="width: 100%;" />
+                </EditTemplate>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Property="Status" Title="Status" Width="150px">
+                <Template Context="job">
+                    <RadzenBadge Text="@job.Status" BadgeStyle="@GetStatusBadgeStyle(job.Status)" />
+                </Template>
+                <EditTemplate Context="job">
+                    <RadzenDropDown @bind-Value="job.Status" Data="@statusOptions" Style="width: 100%;" />
+                </EditTemplate>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Property="DateAdded" Title="Date Added" Width="120px" FormatString="{0:MM/dd/yyyy}">
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Property="Notes" Title="Notes" Width="160px">
+                <EditTemplate Context="job">
+                    <RadzenTextBox @bind-Value="job.Notes" Style="width: 100%;" />
+                </EditTemplate>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Title="Link" Width="75px" Sortable="false">
+                <Template Context="job">
+                    @if (!string.IsNullOrEmpty(job.Url))
+                    {
+                        <RadzenLink Text="View" Path="@job.Url" Target="_blank" />
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="TrackedJob" Title="Actions" Width="130px" Sortable="false">
+                <Template Context="job">
+                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.25rem">
+                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => EditRow(job))" />
+                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => RemoveJob(job))" />
+                    </RadzenStack>
+                </Template>
+                <EditTemplate Context="job">
+                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.25rem">
+                        <RadzenButton Icon="check" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="@(() => SaveRow(job))" />
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => CancelEdit(job))" />
+                    </RadzenStack>
+                </EditTemplate>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+
+@code {
+    private RadzenDataGrid<TrackedJob> grid;
+
+    // Placeholder data so the page has something to display without the DB
+    private List<TrackedJob> trackedJobs = new()
+    {
+        new TrackedJob { Id = 1, Title = "Software Engineer", Company = "Google", Location = "New York, NY", Salary = "$150,000", Status = "Applied", DateAdded = DateTime.Now.AddDays(-5), Notes = "Referred by a friend", Url = "https://careers.google.com" },
+        new TrackedJob { Id = 2, Title = "Senior .NET Developer", Company = "Microsoft", Location = "Remote", Salary = "$180,000", Status = "Interviewing", DateAdded = DateTime.Now.AddDays(-2), Notes = "First round next Tuesday", Url = "https://careers.microsoft.com" }
+    };
+
+    private List<string> statusOptions = new()
+    {
+        "Saved",
+        "Applied",
+        "Interviewing",
+        "Offer Received",
+        "Accepted",
+        "Rejected",
+        "Withdrawn"
+    };
+
+    private BadgeStyle GetStatusBadgeStyle(string status) => status switch
+    {
+        "Saved" => BadgeStyle.Secondary,
+        "Applied" => BadgeStyle.Info,
+        "Interviewing" => BadgeStyle.Warning,
+        "Offer Received" => BadgeStyle.Success,
+        "Accepted" => BadgeStyle.Success,
+        "Rejected" => BadgeStyle.Danger,
+        "Withdrawn" => BadgeStyle.Light,
+        _ => BadgeStyle.Secondary
+    };
+
+    private void EditRow(TrackedJob job) => grid.EditRow(job);
+    private void SaveRow(TrackedJob job) => grid.UpdateRow(job);
+    private void CancelEdit(TrackedJob job) => grid.CancelEditRow(job);
+    private void OnRowUpdate(TrackedJob job) { /* DB update will go here */ }
+
+    private void RemoveJob(TrackedJob job)
+    {
+        trackedJobs.Remove(job);
+        // DB delete will go here
+    }
+
+    public class TrackedJob
+    {
+        public int Id { get; set; }
+        public string Title { get; set; }
+        public string Company { get; set; }
+        public string Location { get; set; }
+        public string Salary { get; set; }
+        public string Status { get; set; } = "Saved";
+        public DateTime DateAdded { get; set; } = DateTime.Now;
+        public string Notes { get; set; }
+        public string Url { get; set; }
+    }
+}
