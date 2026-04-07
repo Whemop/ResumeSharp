@@ -1,0 +1,29 @@
+{
+    "objective":      ["objective", "profile summary", "summary", "about me","profile", "professional summary", "career objective","personal statement", "executive summary"],
+
+    "education":      ["education", "academic background", "academic history","educational background", "qualifications", "schooling","academic qualifications"],
+
+    "skills":         ["skills", "relevant skills", "technical skills","core competencies", "competencies", "key skills","areas of expertise", "expertise", "skill set","technical competencies"],
+
+    "experience":     ["experience", "work experience", "job experience","professional experience", "employment history","work history", "career history", "employment","professional background", "relevant work experience"],
+
+    "presentations":  ["presentations", "talks", "speaking engagements","conferences", "public speaking"],
+
+    "projects":       ["projects", "collegiate projects", "personal projects","academic projects", "portfolio", "notable projects","side projects", "open source"],
+
+    "awards":         ["awards", "honors", "accomplishments", "honors & awards","achievements", "recognition", "honors and awards","accolades"],
+
+    "languages":      ["languages", "language skills", "spoken languages"],
+
+    "contact":        ["contact", "contact information", "contact details","personal information", "personal details"],
+
+    "certifications": ["certifications", "certificates", "licenses","professional certifications", "credentials","accreditations"],
+
+    "volunteer":      ["volunteer", "volunteering", "community service","volunteer experience", "community involvement"],
+
+    "publications":   ["publications", "papers", "research", "articles","published works", "research publications"],
+
+    "interests":      ["interests", "hobbies", "activities","extracurricular activities", "personal interests"],
+
+    "reference":      ["reference", "references", "professional references"]
+}
