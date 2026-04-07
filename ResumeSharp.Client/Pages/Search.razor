@@ -5,15 +5,15 @@
 
 <PageTitle>Search Jobs</PageTitle>
 
-<div class="rz-p-0 rz-mb-8">
-    <RadzenText TextStyle="TextStyle.H3">Search Jobs</RadzenText>
-    <RadzenText TextStyle="TextStyle.Subtitle1">Add your skills and qualifications to search for matching jobs.</RadzenText>
+<div class="rz-mb-8">
+    <RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin-bottom: 0.25rem;">Search Jobs</RadzenText>
+    <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Add your skills and qualifications to find matching jobs.</RadzenText>
 </div>
 
-<RadzenCard class="rz-mb-4">
-    <RadzenRow Gap="1rem" AlignItems="AlignItems.Start">
+<RadzenCard class="rz-mb-6">
+    <RadzenRow Gap="1.5rem" AlignItems="AlignItems.Start">
         <RadzenColumn Size="12" SizeLG="6">
-            <RadzenText TextStyle="TextStyle.Subtitle2">Add a Skill or Qualification</RadzenText>
+            <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">Skills & Qualifications</RadzenText>
             <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
                 <RadzenTextBox @bind-Value="skillInput" Placeholder="e.g. C#, Project Management, AWS" Style="width: 100%;" @onkeydown="HandleKeyDown" />
                 <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary" Click="AddSkill" />
@@ -29,20 +29,20 @@
             </div>
         </RadzenColumn>
         <RadzenColumn Size="12" SizeLG="4">
-            <RadzenText TextStyle="TextStyle.Subtitle2">Location</RadzenText>
+            <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">Location</RadzenText>
             <RadzenTextBox @bind-Value="locationInput" Placeholder="e.g. New York" Style="width: 100%;" />
         </RadzenColumn>
         <RadzenColumn Size="12" SizeLG="2">
-            <RadzenText TextStyle="TextStyle.Subtitle2">&nbsp;</RadzenText>
+            <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">&nbsp;</RadzenText>
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="height: 34px;">
                 <RadzenCheckBox @bind-Value="remoteOnly" />
                 <RadzenText>Remote Only</RadzenText>
             </RadzenStack>
         </RadzenColumn>
     </RadzenRow>
-    <RadzenRow class="rz-mt-4">
+    <RadzenRow class="rz-mt-5">
         <RadzenColumn Size="12" SizeLG="3">
-            <RadzenButton Text="Search Jobs" Icon="Search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Click="RunSearch" IsBusy="isLoading" Style="width: 100%;" />
+            <RadzenButton Text="Search Jobs" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Click="RunSearch" IsBusy="isLoading" Style="width: 100%;" />
         </RadzenColumn>
     </RadzenRow>
 </RadzenCard>
@@ -55,15 +55,16 @@
 @if (searchResult != null)
 {
     <div class="rz-mb-4">
-        <RadzenRow Gap="0.5rem" AlignItems="AlignItems.Center">
+        <RadzenText TextStyle="TextStyle.H6" Style="margin-bottom: 0.5rem;">Results</RadzenText>
+        <RadzenRow Gap="0.5rem" AlignItems="AlignItems.Center" class="rz-mb-2">
             @foreach (var summary in searchResult.ProviderSummaries)
             {
                 <RadzenColumn>
-                    <RadzenBadge Text="@($"{summary.ProviderName}: {summary.ResultCount} results")" BadgeStyle="@(summary.HadError ? BadgeStyle.Danger : BadgeStyle.Success)" />
+                    <RadzenBadge Text="@($"{summary.ProviderName}: {summary.ResultCount} results")" BadgeStyle="@(summary.HadError? BadgeStyle.Danger: BadgeStyle.Success)" />
                 </RadzenColumn>
             }
         </RadzenRow>
-        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-mt-2">Total jobs found: @searchResult.TotalFound</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body1">Total jobs found: <strong>@searchResult.TotalFound</strong></RadzenText>
     </div>
 
     <RadzenDataGrid Data="@searchResult.Jobs" TItem="Job" AllowPaging="true" PageSize="10" AllowSorting="true" Style="width: 100%;">
@@ -81,7 +82,7 @@
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="Job" Title="Track" Width="100px" Sortable="false">
                 <Template Context="job">
-                    <RadzenButton Text="Track" Icon="Trip" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => TrackJob(job))" />
+                    <RadzenButton Text="Track" Icon="trip" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => TrackJob(job))" />
                 </Template>
             </RadzenDataGridColumn>
         </Columns>

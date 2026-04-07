@@ -3,31 +3,43 @@
 
 <PageTitle>Home</PageTitle>
 
-<div class="rz-p-0 rz-mb-8">
-	<RadzenText TextStyle="TextStyle.H1">Welcome to Resume#!</RadzenText>
-	<RadzenText TextStyle="TextStyle.H3">What would you like to do?</RadzenText>
+<div class="rz-mb-8">
+    <RadzenText TextStyle="TextStyle.H2" Style="font-weight: 700; margin-bottom: 0.25rem;">Welcome to Resume#</RadzenText>
+    <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Your personal job search and tracking assistant.</RadzenText>
 </div>
 
+<RadzenText TextStyle="TextStyle.H6" Style="margin-bottom: 1rem;">What would you like to do?</RadzenText>
 
-<RadzenRow JustifyContent="JustifyContent.Normal" AlignItems="AlignItems.Center" Gap="1rem">
-	<RadzenColumn Size="12" SizeLG="4">
-		<RadzenButton Click=@(args => OnClick("/qualifications")) Icon="Upload" Text="Manage Resume(s)" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
-	</RadzenColumn>
-	<RadzenColumn Size="12" SizeLG="4">
-		<RadzenButton Click=@(args => OnClick("/search")) Icon="Search" Text="Search Jobs" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
-	</RadzenColumn>
-	<RadzenColumn Size="12" SizeLG="4">
-		<RadzenButton Click=@(args => OnClick("/tracking")) Icon="Trip" Text="Track Jobs" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
-	</RadzenColumn>
+<RadzenRow JustifyContent="JustifyContent.Normal" AlignItems="AlignItems.Stretch" Gap="1.5rem">
+    <RadzenColumn Size="12" SizeLG="4">
+        <RadzenCard Style="height: 100%; display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem;">
+            <RadzenIcon Icon="upload" Style="font-size: 2rem; opacity: 0.8;" />
+            <RadzenText TextStyle="TextStyle.H6" Style="margin: 0;">Manage Resume(s)</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; flex-grow: 1;">Upload and manage your resumes to power your job search.</RadzenText>
+            <RadzenButton Click="@(args => OnClick("/qualifications"))" Icon="upload" Text="Get Started" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
+        </RadzenCard>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeLG="4">
+        <RadzenCard Style="height: 100%; display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem;">
+            <RadzenIcon Icon="search" Style="font-size: 2rem; opacity: 0.8;" />
+            <RadzenText TextStyle="TextStyle.H6" Style="margin: 0;">Search Jobs</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; flex-grow: 1;">Find jobs matching your skills and qualifications across multiple sources.</RadzenText>
+            <RadzenButton Click="@(args => OnClick("/search"))" Icon="search" Text="Search Now" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
+        </RadzenCard>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeLG="4">
+        <RadzenCard Style="height: 100%; display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem;">
+            <RadzenIcon Icon="trip" Style="font-size: 2rem; opacity: 0.8;" />
+            <RadzenText TextStyle="TextStyle.H6" Style="margin: 0;">Track Jobs</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; flex-grow: 1;">Keep track of jobs you've applied to and monitor your progress.</RadzenText>
+            <RadzenButton Click="@(args => OnClick("/tracking"))" Icon="trip" Text="View Tracker" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="width: 100%;" />
+        </RadzenCard>
+    </RadzenColumn>
 </RadzenRow>
 
-
-@code 
-{
-	
-	void OnClick(string page)
-	{
-		NavigationManager.NavigateTo(page);
-	}
-
+@code {
+    void OnClick(string page)
+    {
+        NavigationManager.NavigateTo(page);
+    }
 }
