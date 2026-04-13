@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Collections.Generic;
 
-namespace ResumeApp.Models
+namespace ResumeSharp.Shared.Models
 {
     public class JobSearchResult
     {

@@ -1,17 +1,18 @@
 ﻿@inherits LayoutComponentBase
+
 <RadzenLayout>
     <HeadContent>
         <RadzenTheme Theme="material" />
     </HeadContent>
-    <RadzenHeader>
-        <RadzenRow AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Start" Gap="0">
-            <RadzenColumn Size="5">
-                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center">
+    <RadzenHeader Style="padding: 0 1rem;">
+        <RadzenRow AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Start" Gap="0" Style="height: 100%;">
+            <RadzenColumn Size="6">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
                     <RadzenSidebarToggle Click="@(() => sidebarExpanded = !sidebarExpanded)" />
-                    <RadzenLabel Text="Resume#" />
+                    <RadzenText TextStyle="TextStyle.H6" Style="margin: 0; font-weight: 700; letter-spacing: 0.5px;">Resume#</RadzenText>
                 </RadzenStack>
             </RadzenColumn>
-            <RadzenColumn Size="7">
+            <RadzenColumn Size="6">
                 <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End">
                     <RadzenAppearanceToggle />
                 </RadzenStack>
@@ -19,17 +20,18 @@
         </RadzenRow>
     </RadzenHeader>
     <RadzenSidebar @bind-Expanded="@sidebarExpanded">
+        <div style="padding: 1rem 0.5rem 0.5rem 0.5rem;">
+            <RadzenText TextStyle="TextStyle.Overline" Style="padding-left: 1rem; opacity: 0.6;">Navigation</RadzenText>
+        </div>
         <RadzenPanelMenu>
-            @* Add Pages to the side menu here! *@
-            <RadzenPanelMenuItem Text="Home" Icon="home" Path="/"/>
-            <RadzenPanelMenuItem Text="Manage Resume(s)" Icon="Upload" Path="/qualifications"/>
-            <RadzenPanelMenuItem Text="Search Jobs" Icon="Search" Path="/search" />
-            <RadzenPanelMenuItem Text="Track Jobs" Icon="Trip" Path="/tracking" />
-            @*<RadzenPanelMenuItem Text="Counter" Icon="account_box" Path="/counter"/>*@
+            <RadzenPanelMenuItem Text="Home" Icon="home" Path="/" />
+            <RadzenPanelMenuItem Text="Manage Resume(s)" Icon="upload" Path="/qualifications" />
+            <RadzenPanelMenuItem Text="Search Jobs" Icon="search" Path="/search" />
+            <RadzenPanelMenuItem Text="Track Jobs" Icon="trip" Path="/tracking" />
         </RadzenPanelMenu>
     </RadzenSidebar>
     <RadzenBody>
-        <div class="rz-p-4">
+        <div class="rz-p-6">
             @Body
         </div>
     </RadzenBody>

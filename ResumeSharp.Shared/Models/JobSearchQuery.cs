@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace ResumeApp.Models
+namespace ResumeSharp.Shared.Models
 {
     public class JobSearchQuery
     {
@@ -10,9 +10,9 @@ namespace ResumeApp.Models
         public List<string> Keywords { get; set; } = new();
 
         // Optional filters
-        public string Location { get; set; }        // City, state, or "remote"
+        public string? Location { get; set; }        // City, state, or "remote"
         public bool RemoteOnly { get; set; } = false;
-        public string EmploymentType { get; set; }  // e.g. "fulltime", "parttime", "contract"
+        public string? EmploymentType { get; set; }  // e.g. "fulltime", "parttime", "contract"
         public int ResultsPerProvider { get; set; } = 10; // How many results to request per API
 
         // Convenience method to collapse keywords into a single query string

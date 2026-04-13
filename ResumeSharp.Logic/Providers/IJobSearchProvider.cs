@@ -1,9 +1,9 @@
-﻿using ResumeApp.Models;
+﻿using ResumeSharp.Shared.Models;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace ResumeApp.Providers
+namespace ResumeSharp.Logic.Providers
 {
     public interface IJobSearchProvider
     {
