@@ -85,6 +85,7 @@ public class Database
         {
             return false;
         }
+    }
 
     public Job GetJobByID(int jobID)
     {
