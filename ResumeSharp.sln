@@ -4,6 +4,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 17.14.37027.9 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Client", "ResumeSharp.Client\ResumeSharp.Client.csproj", "{CD01473A-EA55-EC7C-CB78-C2476A353901}"
+	ProjectSection(ProjectDependencies) = postProject
+		{391AAC89-9966-43A9-A3AB-0F566DFC4A0C} = {391AAC89-9966-43A9-A3AB-0F566DFC4A0C}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ResumeSharp.Logic", "ResumeSharp.Logic\ResumeSharp.Logic.csproj", "{391AAC89-9966-43A9-A3AB-0F566DFC4A0C}"
 EndProject

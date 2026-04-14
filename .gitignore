@@ -11,6 +11,11 @@
 *.sln.docstates
 *.env
 
+# ASP.NET Core secrets and config files with sensitive data
+**/appsettings.json
+**/appsettings.Development.json
+!**/appsettings.example.json
+
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 

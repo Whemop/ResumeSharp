@@ -1,4 +1,44 @@
-﻿@page "/qualifications"
+﻿@* ============================================================
+   Qualifications.razor — Route: /qualifications
+   
+   Purpose:
+   Allows users to manage their resume in three ways:
+   1. Manual Form — fill out resume sections by hand
+   2. Upload Resume — upload a PDF/DOCX/DOC/TXT file to be
+      parsed by the Python parser via the Logic API
+   3. Resume History / Modify — view and edit previous resumes
+   
+   Current State (Temporary / In Progress):
+   - The Manual Form section is a UI prototype. The submit
+     handlers currently just print debug output to the page.
+   - The Upload section is a minimal implementation for testing
+     the parser pipeline. It will be replaced by a teammate's
+     more complete implementation.
+   - The Modify/History section is a placeholder and has no
+     functionality yet.
+   
+   Services Used:
+   - ResumeParserClientService: Sends the uploaded file to the
+     Logic API and returns extracted skills. Also used to poll
+     parser readiness on page load.
+   - ResumeSessionService: Stores parsed skills in memory so
+     they persist across page navigation
+   
+   TODO (DB Integration):
+   - OnSubmit: Save the completed ResumeForm to the DB
+   - addEducation / addExperience / addSkills: Save individual
+     sections to the DB incrementally
+   - HandleFileUpload: After parsing, save the returned skills
+     to the DB tied to the uploaded resume record
+   - Modify/History section: Load previous resumes from the DB
+     and allow editing
+   ============================================================ *@
+
+@page "/qualifications"
+@using ResumeSharp.Client.Services
+@inject ResumeParserClientService ParserClientService
+@inject ResumeSessionService SessionService
+@inject IJSRuntime JS
 
 <PageTitle>Qualifications</PageTitle>
 
@@ -7,26 +47,35 @@
     <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Upload and manage resumes, or add individual qualifications manually.</RadzenText>
 </div>
 
-@*These cards function like buttons to select which functionality shows on screen*@
+@* Show a subtle loading indicator while the parser initializes.
+   The upload button is disabled until ready — other page content is fully accessible. *@
+@if (checkingParser)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" class="rz-mb-4">
+        The resume parser is starting up. Upload will be available shortly...
+    </RadzenAlert>
+}
+
 <RadzenStack class="rz-m-3">
+    @* Action selector cards — clicking one shows the corresponding section below *@
     <RadzenCard Variant="Variant.Outlined">
         <RadzenText TextStyle="TextStyle.DisplayH5" class="rz-mb-6"><strong>Select Action</strong></RadzenText>
         <RadzenRow>
-            <RadzenColumn Size="12" SizeMD="4">
+            <RadzenColumn Size="12" SizeMD="4" Visible=false>
                 <RadzenCard Variant="Variant.Filled" @onclick="OnManualClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Manually Form</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="book_2" Style="--rz-icon-size: 4rem" /></div>
                     <RadzenText TextStyle="TextStyle.Subtitle2">Fill out the resume form manually.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
-            <RadzenColumn Size="12" SizeMD="4">
+            <RadzenColumn Size="12" SizeMD="6">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnUploadClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Upload Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Upload" Style="--rz-icon-size: 4rem" /></div>
                     <RadzenText TextStyle="TextStyle.Subtitle2">Select to upload a resume.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
-            <RadzenColumn Size="12" SizeMD="4">
+            <RadzenColumn Size="12" SizeMD="6">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnModifyClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Resume History / Modify Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Database" Style="--rz-icon-size: 4rem" /></div>
@@ -35,18 +84,21 @@
             </RadzenColumn>
         </RadzenRow>
     </RadzenCard>
-    
+
+    @* Debug label showing which button was last clicked — can be removed once sections are fully implemented *@
     <p>@ButtonClicked</p>
 
-    @*This stack contains the Manual entry sections*@
-    <RadzenStack Visible="@showManual" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap" Gap="1rem" Style="width: 100%" >
+    @* ---- MANUAL ENTRY SECTION ---- *@
+	@* ---- CURRENTLY DISABLED   ---- *@
+    <RadzenStack Visible="@showManual" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap" Gap="1rem" Style="width: 100%">
+        @* RadzenTemplateForm handles validation — Submit fires on valid, InvalidSubmit fires on invalid *@
         <RadzenTemplateForm TItem="ResumeForm" Data="@form" Submit=@OnSubmit InvalidSubmit=@OnInvalidSubmit Style="width:100%">
-            <RadzenStack Orientation="Orientation.Vertical" Gap="2rem" Style="width:100%" >
-                
-                @*Contact Info card*@
+            <RadzenStack Orientation="Orientation.Vertical" Gap="2rem" Style="width:100%">
+
+                @* Contact information fields with built-in required/email validators *@
                 <RadzenCard Variant="Variant.Outlined" Style="width:100%">
                     <RadzenText>Contact Information</RadzenText>
-                    <RadzenRow AlignItems="AlignItems.Center" >
+                    <RadzenRow AlignItems="AlignItems.Center">
                         <RadzenColumn Size="12" SizeSM="6">
                             <RadzenFormField Text="First Name" Style="width: 100%;">
                                 <ChildContent>
@@ -55,7 +107,7 @@
                                 <Helper>
                                     <RadzenRequiredValidator Component="FirstName" Text="First Name is required." />
                                 </Helper>
-                            </RadzenFormField>  
+                            </RadzenFormField>
                         </RadzenColumn>
                         <RadzenColumn Size="12" SizeSM="6">
                             <RadzenFormField Text="Last Name" Style="width: 100%;">
@@ -85,52 +137,52 @@
                                 </ChildContent>
                                 <Helper>
                                     <RadzenRequiredValidator Component="Phone" Text="Phone Number is required." />
-                                    <RadzenDataAnnotationValidator Component="Phone" Style="position: absolute" />  @*unfinished/non-functioning phone# validator*@
+                                    @* TODO: Phone number format validation is not yet implemented *@
+                                    <RadzenDataAnnotationValidator Component="Phone" Style="position: absolute" />
                                 </Helper>
                             </RadzenFormField>
                         </RadzenColumn>
                     </RadzenRow>
-                </RadzenCard> 
-                
-                @*Professional Summary card*@
+                </RadzenCard>
+
+                @* Each textarea tracks character count against maxLength in real time via @oninput *@
                 <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
                     <RadzenText>Professional Summary (max @maxLength characters)</RadzenText>
-                    <RadzenTextArea @bind-Value="@form.Summary" @oninput="@(args => form.Summary = $"{args.Value}")" MaxLength="@maxLength" 
-                        Placeholder="Brief overview of your professional and career goals." Style="width: 100%" />
+                    <RadzenTextArea @bind-Value="@form.Summary" @oninput="@(args => form.Summary = $"{args.Value}")" MaxLength="@maxLength"
+                                    Placeholder="Brief overview of your professional and career goals." Style="width: 100%" />
                     <span style="font-style: italic;">@($"{form.Summary.Length}/{maxLength}")</span>
                 </RadzenCard>
-                
-                @*Education card*@
+
                 <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
                     <RadzenText>Education (max @maxLength characters)</RadzenText>
                     <RadzenRow class="rz-m-0 rz-p-0">
                         <RadzenColumn Size="10" SizeLG="11">
                             <RadzenTextArea @bind-Value="@form.Education" @oninput="@(args => form.Education = $"{args.Value}")" MaxLength="@maxLength"
-                                            Placeholder="Add education (e.g. Bachelor of Computer Science and Engineering, Unviversity of Toledo, 2026)." Style="width: 100%" />
+                                            Placeholder="Add education (e.g. Bachelor of Computer Science and Engineering, University of Toledo, 2026)." Style="width: 100%" />
                         </RadzenColumn>
                         <RadzenColumn Size="1">
+                            @* TODO: Hook addEducation up to save this section to the DB independently *@
                             <RadzenButton Click=@addEducation Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" />
                         </RadzenColumn>
                     </RadzenRow>
                     <span style="font-style: italic;">@($"{form.Education.Length}/{maxLength}")</span>
                 </RadzenCard>
 
-                @*Experience card*@
                 <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
                     <RadzenText>Experience (max @maxLength characters)</RadzenText>
                     <RadzenRow class="rz-m-0 rz-p-0">
                         <RadzenColumn Size="10" SizeLG="11">
                             <RadzenTextArea @bind-Value="@form.Experience" @oninput="@(args => form.Experience = $"{args.Value}")" MaxLength="@maxLength"
-                                            Placeholder="Add work experience (e.g. Software Engineer Inter at Google, Spring 2025)." Style="width: 100%" />
+                                            Placeholder="Add work experience (e.g. Software Engineer Intern at Google, Spring 2025)." Style="width: 100%" />
                         </RadzenColumn>
                         <RadzenColumn Size="1">
+                            @* TODO: Hook addExperience up to save this section to the DB independently *@
                             <RadzenButton Click=@addExperience Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" />
                         </RadzenColumn>
                     </RadzenRow>
                     <span style="font-style: italic;">@($"{form.Experience.Length}/{maxLength}")</span>
                 </RadzenCard>
 
-                @*Skills card*@
                 <RadzenCard Variant="Variant.Outlined" Style="width: 100%">
                     <RadzenText>Skills (max @maxLength characters)</RadzenText>
                     <RadzenRow class="rz-m-0 rz-p-0">
@@ -139,28 +191,100 @@
                                             Placeholder="Add list of skills (e.g. Jython, Python, Java)." Style="width: 100%" />
                         </RadzenColumn>
                         <RadzenColumn Size="1">
+                            @* TODO: Hook addSkills up to save this section to the DB independently *@
                             <RadzenButton Click=@addSkills Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" />
                         </RadzenColumn>
                     </RadzenRow>
                     <span style="font-style: italic;">@($"{form.Skills.Length}/{maxLength}")</span>
                 </RadzenCard>
 
-                @*Save/Submit entire resume button*@
+                @* TODO: OnSubmit should save the full ResumeForm to the DB *@
                 <RadzenButton ButtonType="ButtonType.Submit" Text="Save Resume" />
             </RadzenStack>
         </RadzenTemplateForm>
 
-        @*this is for testing the submit button*@
+        @* Debug output showing what was submitted — remove once DB saving is implemented *@
         <RadzenText>@savedForm</RadzenText>
     </RadzenStack>
 
-    @*This stack contains the Upload section(s)*@
-    <RadzenStack Visible="@showUpload" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap">
-        Upload stuff here
+    @* ---- UPLOAD SECTION ----
+         NOTE: This is a minimal implementation for testing the parser pipeline.
+         It will be replaced by a teammate's more complete upload implementation.
+         The core integration point is HandleFileUpload — it calls the parser
+         API and stores results in ResumeSessionService. *@
+    <RadzenStack Visible="@showUpload" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Gap="1rem" Style="width: 100%;">
+        <RadzenCard Style="width: 100%;">
+            <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.5rem;">Upload Resume</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Supported formats: PDF, DOCX, DOC, TXT</RadzenText>
 
+            @* Hidden file input triggered programmatically via TriggerFilePicker *@
+            <InputFile OnChange="HandleFileUpload" accept=".pdf,.docx,.doc,.txt" style="display: none;" id="resumeFileInput" />
+
+            @* Disabled until the parser finishes initializing *@
+            <RadzenButton Text="Choose File" Icon="upload" ButtonStyle="ButtonStyle.Primary"
+                          Size="ButtonSize.Large" Click="TriggerFilePicker" Disabled="checkingParser" />
+
+            @if (!string.IsNullOrEmpty(uploadedFileName))
+            {
+                <RadzenText TextStyle="TextStyle.Body2" Style="margin-top: 0.75rem;">
+                    Selected: <strong>@uploadedFileName</strong>
+                </RadzenText>
+            }
+            @if (isParsing)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="margin-top: 1rem;">
+                    <RadzenProgressBarCircular ShowValue="false" Size="ProgressBarCircularSize.Small" />
+                    <RadzenText>Parsing resume...</RadzenText>
+                </RadzenStack>
+            }
+            @if (parseError)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" Style="margin-top: 1rem;">
+                    Failed to parse resume. Please check the file and try again.
+                </RadzenAlert>
+            }
+        </RadzenCard>
+
+        @* Shows parsed skills after upload. User can remove incorrect skills here before they
+           appear on the Search page. This removal is currently in-memory only.
+           TODO: Once DB is implemented, removals should persist and be tied to the resume record. *@
+        @if (SessionService.ParsedSkills.Any())
+        {
+            <RadzenCard Style="width: 100%;">
+                <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Parsed Skills</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Remove any skills the parser picked up incorrectly. The remaining skills will appear on the Search page.</RadzenText>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                    @foreach (var skill in SessionService.ParsedSkills)
+                    {
+                        <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
+                            @skill
+                            <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                          Click="@(() => SessionService.RemoveParsedSkill(skill))"
+                                          Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
+                        </span>
+                    }
+                </div>
+                
+				<RadzenTextBox Placeholder="Add missing skill" @bind-Value="@additionalSkill" />
+				<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
+							  Click="@(() => SessionService.AddMissingSkill(additionalSkill))" />
+				<RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
+							  Size="ButtonSize.Medium" Click="@(() => SessionService.ClearParsedSkills())"
+							  Style="margin-top: 1rem;" />
+				<br />
+				<br />
+				<RadzenButton Text="Upload to Database" Icon="Upload" ButtonStyle="ButtonStyle.Primary"
+								Size="ButtonSize.Large" Click=@uploadToDB />
+            </RadzenCard>
+        }
     </RadzenStack>
 
-    @*This stack contains the Modify/History sections*@
+    @* ---- MODIFY/HISTORY SECTION ----
+         TODO: This section is not yet implemented.
+         When DB is ready, load the user's previously saved resumes here,
+         allow editing of individual fields, and allow deletion of resumes.
+         Also implement skill management per resume here — users should be
+         able to permanently remove skills tied to a specific resume. *@
     <RadzenStack Visible="@showModify" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap">
         Modify stuff here
     </RadzenStack>
@@ -170,43 +294,119 @@
 
 
 
-@code
-{
-    class ResumeForm
-    {
-        public string FirstName     { get; set; }
-        public string LastName      { get; set; }
-        public string Email         { get; set; }
-        public string PhoneNum      { get; set; }
-        public string Summary       { get; set; }
-        public string Education     { get; set; }
-        public string Experience    { get; set; }
-        public string Skills        { get; set; }
+@code {
+	// Model representing the manual resume entry form
+	class ResumeForm
+	{
+		public string FirstName { get; set; }
+		public string LastName { get; set; }
+		public string Email { get; set; }
+		public string PhoneNum { get; set; }
+		public string Summary { get; set; }
+		public string Education { get; set; }
+		public string Experience { get; set; }
+		public string Skills { get; set; }
 
-        public ResumeForm()
-        {
-            FirstName = "";
-            LastName = "";
-            Email = "";
-            PhoneNum = "";
-            Summary = "";
-            Education = "";
-            Experience = "";
-            Skills = "";
-        }
-    }
+		public ResumeForm()
+		{
+			FirstName = "";
+			LastName = "";
+			Email = "";
+			PhoneNum = "";
+			Summary = "";
+			Education = "";
+			Experience = "";
+			Skills = "";
+		}
+	}
 
-    private int maxLength = 1000;
+	private int maxLength = 1000;
 
-    private string ButtonClicked = "";
-    private bool showManual = false;
-    private bool showUpload = false;
-    private bool showModify = false;
+	// Tracks which section is currently visible
+	private string ButtonClicked = "";
+	private bool showManual = false;
+	private bool showUpload = false;
+	private bool showModify = false;
 
-    private string savedForm = "";
+	// Debug output string — remove once DB saving is implemented
+	private string savedForm = "";
 
-    ResumeForm form = new ResumeForm();
+	// Temporarily hold a skill to add that parser missed
+	private string additionalSkill = "";
 
+	// Upload state tracking
+	private string uploadedFileName = string.Empty;
+	private bool isParsing = false;
+	private bool parseError = false;
+
+	// Parser readiness state — upload button is disabled until parser is ready
+	private bool parserReady = false;
+	private bool checkingParser = true;
+
+	ResumeForm form = new ResumeForm();
+
+	// Poll the Logic API on page load until the Python parser reports ready.
+	// Only the upload button is disabled during this time — the rest of the page is accessible.
+	protected override async Task OnInitializedAsync()
+	{
+		while (!parserReady)
+		{
+			parserReady = await ParserClientService.IsParserReadyAsync();
+			if (!parserReady)
+				await Task.Delay(3000); // Check every 3 seconds
+		}
+		checkingParser = false;
+	}
+
+	// Programmatically triggers the hidden file input via JavaScript
+	private async Task TriggerFilePicker()
+	{
+		await JS.InvokeVoidAsync("eval", "document.getElementById('resumeFileInput').click()");
+	}
+
+	// Handles file selection — sends file to the parser API and stores skills in session
+	private async Task HandleFileUpload(InputFileChangeEventArgs e)
+	{
+		var file = e.File;
+		if (file == null) return;
+
+		uploadedFileName = file.Name;
+		isParsing = true;
+		parseError = false;
+		StateHasChanged(); // Force UI update to show loading state before async work begins
+
+		try
+		{
+			// Stream file to the parser API (max 10MB)
+			using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+			var skills = await ParserClientService.ParseResumeAsync(stream, file.Name);
+
+			if (skills.Any())
+				// TODO: When DB is ready, save skills here tied to the resume record
+				// For now, stores in memory via ResumeSessionService
+				SessionService.SetParsedSkills(skills);
+			else
+				parseError = true;
+		}
+		catch
+		{
+			parseError = true;
+		}
+		finally
+		{
+			isParsing = false;
+			StateHasChanged();
+		}
+	}
+
+	// TODO
+	// Save uploaded resume to DB
+	void uploadToDB()
+	{
+		
+	}
+
+    // Section visibility handlers — only one section shows at a time
     void OnManualClick()
     {
         ButtonClicked = "The Manual Button was clicked.";
@@ -231,31 +431,25 @@
         showModify = true;
     }
 
+    // TODO: Replace these debug handlers with actual DB save calls
     void addEducation()
     {
-        //code to save only Education section of form
-        //this is just for testing
         savedForm = "Education section (only) has been submitted: " + form.Education;
     }
 
     void addExperience()
     {
-        //code to save only Experience section of form
-        //this is just for testing
         savedForm = "Experience section (only) has been submitted: " + form.Experience;
     }
 
     void addSkills()
     {
-        //code to save only Skills section of form
-        //this is just for testing
         savedForm = "Skills section (only) has been submitted: " + form.Skills;
     }
 
+    // TODO: Replace with DB save — persist the full ResumeForm to the database
     void OnSubmit(ResumeForm args)
     {
-        //put parsing and saving resume code here
-        //this is just for testing
         savedForm = "Full resume has been submitted: \n" +
                     form.FirstName + " " + form.LastName + " \n" +
                     form.PhoneNum + " " + form.Email + " \n" +
@@ -267,13 +461,6 @@
 
     void OnInvalidSubmit(FormInvalidSubmitEventArgs args)
     {
-        //this is just for testing currently, may expand later
         savedForm = "Error encountered when submitting";
     }
-    
-    
-    
-    
 }
-
-

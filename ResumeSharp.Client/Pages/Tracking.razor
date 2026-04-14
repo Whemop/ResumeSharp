@@ -1,4 +1,33 @@
-﻿@page "/tracking"
+﻿@* ============================================================
+   Tracking.razor — Route: /tracking
+   
+   !! TEMPORARY IMPLEMENTATION — DB INTEGRATION REQUIRED !!
+   
+   Purpose:
+   Displays jobs the user has chosen to track, allowing them
+   to update application status, edit job details, add notes,
+   and remove jobs from their tracker.
+   
+   Current State:
+   This page is a UI prototype only. The tracked jobs list is
+   hardcoded with placeholder data and nothing persists between
+   sessions. All DB calls are stubbed out with comments.
+   
+   TODO (DB Integration — this is the primary work remaining):
+   - OnInitializedAsync: Replace the hardcoded trackedJobs list
+     with a DB query to load the user's tracked jobs
+   - OnRowUpdate: Save edited job fields to the DB when the user
+     clicks the save checkmark after inline editing
+   - RemoveJob: Delete the job record from the DB in addition to
+     removing it from the local list
+   - TrackJob (in Search.razor): When implemented, it should add
+     a job to the DB and trigger this page to refresh
+   - TrackedJob class: This model will likely be moved to
+     ResumeSharp.Shared.Models once DB integration begins so it
+     can be shared between the client and the API
+   ============================================================ *@
+
+@page "/tracking"
 
 <PageTitle>Track Jobs</PageTitle>
 
@@ -97,7 +126,8 @@ else
 @code {
     private RadzenDataGrid<TrackedJob> grid;
 
-    // Placeholder data so the page has something to display without the DB
+    // !! TEMPORARY — Replace with DB query on page load !!
+    // TODO: Load tracked jobs from the DB instead of using this hardcoded list
     private List<TrackedJob> trackedJobs = new()
     {
         new TrackedJob { Id = 1, Title = "Software Engineer", Company = "Google", Location = "New York, NY", Salary = "$150,000", Status = "Applied", DateAdded = DateTime.Now.AddDays(-5), Notes = "Referred by a friend", Url = "https://careers.google.com" },
@@ -130,14 +160,21 @@ else
     private void EditRow(TrackedJob job) => grid.EditRow(job);
     private void SaveRow(TrackedJob job) => grid.UpdateRow(job);
     private void CancelEdit(TrackedJob job) => grid.CancelEditRow(job);
+    // Fires when a row is saved after inline editing
+    // TODO: Save the updated job fields to the DB here
     private void OnRowUpdate(TrackedJob job) { /* DB update will go here */ }
 
+    // Removes a job from the local list
+    // TODO: Also delete the job record from the DB here
     private void RemoveJob(TrackedJob job)
     {
         trackedJobs.Remove(job);
         // DB delete will go here
     }
 
+    // !! TEMPORARY — Move to ResumeSharp.Shared.Models once DB integration begins !!
+    // This model represents a tracked job application.
+    // Once in Shared, it can be used by both the client and the Logic API.
     public class TrackedJob
     {
         public int Id { get; set; }

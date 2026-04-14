@@ -1,4 +1,35 @@
-﻿using System;
+﻿// ============================================================
+// JSearchProvider.cs
+// Project: ResumeSharp.Logic
+//
+// Purpose:
+// Implements IJobSearchProvider for the JSearch API, accessed
+// via RapidAPI. Handles authentication, URL and query construction,
+// HTTP requests, and normalization of JSearch responses into
+// the shared Job model.
+//
+// API Details:
+// - Base URL: https://jsearch.p.rapidapi.com/search
+// - Auth: RapidAPI key passed as X-RapidAPI-Key header
+// - Method: GET
+// - Docs: https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch
+//
+// API Key Setup:
+// Keys are read from configuration (appsettings.json or User Secrets).
+// Required key: ApiKeys:JSearch:ApiKey
+// Subscribe to JSearch on RapidAPI to get a key.
+//
+// Known Quirks:
+// - Location is baked into the query string rather than passed
+//   as a separate parameter (e.g. "software engineer in New York")
+// - JSearch returns the richest job descriptions of the three
+//   providers — good for resume matching
+// - Salary is returned as decimal min/max fields, nullable
+//
+// ============================================================
+
+
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Net.Http;
@@ -31,6 +62,8 @@ namespace ResumeSharp.Logic.Providers
                 return new List<Job>();
             }
 
+            // JSearch expects location baked into the query string, not as a separate parameter
+            // e.g. "software engineer C# in New York"
             var rawQuery = query.GetKeywordString();
 
             if (!string.IsNullOrEmpty(query.Location))
@@ -50,12 +83,14 @@ namespace ResumeSharp.Logic.Providers
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.Add("Accept", "application/json");
+                // JSearch requires these two headers for RapidAPI authentication
                 request.Headers.Add("X-RapidAPI-Key", _apiKey);
                 request.Headers.Add("X-RapidAPI-Host", "jsearch.p.rapidapi.com");
 
                 var httpResponse = await _httpClient.SendAsync(request);
                 httpResponse.EnsureSuccessStatusCode();
 
+                // Read as raw bytes for consistent handling across providers
                 var bytes = await httpResponse.Content.ReadAsByteArrayAsync();
                 var json = Encoding.UTF8.GetString(bytes);
                 var response = System.Text.Json.JsonSerializer.Deserialize<JSearchResponse>(json);
@@ -75,6 +110,7 @@ namespace ResumeSharp.Logic.Providers
             }
         }
 
+        // Transforms a JSearch-specific result into the shared Job model
         private Job MapToJob(JSearchResult result) => new Job
         {
             Id = result.JobId,

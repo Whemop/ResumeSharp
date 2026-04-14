@@ -1,7 +1,36 @@
-﻿@page "/search"
+﻿@* ============================================================
+   Search.razor — Route: /search
+   
+   Purpose:
+   Allows users to search for jobs based on their skills and
+   qualifications. Skills can come from two sources:
+   1. Parsed from an uploaded resume via ResumeSessionService
+   2. Manually typed in one at a time
+   
+   Both sources feed into the same keyword list sent to the
+   job search API, which aggregates results from multiple
+   providers (Adzuna, JSearch, Jooble).
+   
+   Services Used:
+   - JobSearchClientService: Calls the Logic API job search endpoint
+   - ResumeSessionService: Provides parsed skills from the uploaded resume
+   - ResumeParserClientService: Used to poll parser readiness on load
+   
+   TODO (DB Integration):
+   - TrackJob: When the Track button is clicked, save the job
+     to the DB and navigate/update the Tracking page
+   - ParsedSkills: Currently sourced from in-memory session service.
+     Once DB is ready, load the active resume's saved skills from
+     the DB instead via ResumeSessionService or a new DB service
+   ============================================================ *@
+
+@page "/search"
 @using ResumeSharp.Shared.Models
 @using ResumeSharp.Client.Services
 @inject JobSearchClientService JobSearchService
+@inject ResumeSessionService SessionService
+@inject ResumeParserClientService ParserClientService
+@implements IDisposable
 
 <PageTitle>Search Jobs</PageTitle>
 
@@ -10,29 +39,77 @@
     <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Add your skills and qualifications to find matching jobs.</RadzenText>
 </div>
 
+@* Show a subtle info banner while the parser initializes.
+   Only the Search button is disabled — the rest of the page is fully accessible. *@
+@if (checkingParser)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" class="rz-mb-4">
+        The job search engine is starting up. Search will be available shortly...
+    </RadzenAlert>
+}
+
 <RadzenCard class="rz-mb-6">
     <RadzenRow Gap="1.5rem" AlignItems="AlignItems.Start">
         <RadzenColumn Size="12" SizeLG="6">
-            <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">Skills & Qualifications</RadzenText>
+
+            @* ---- PARSED SKILLS FROM RESUME ----
+                Only shown if the user has uploaded a resume and skills were extracted.
+                Clicking a chip adds it to the active search skills list.
+                Grayed-out chips are already in the search list. *@
+            @if (SessionService.ParsedSkills.Any())
+            {
+                <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">From Your Resume</RadzenText>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+                    @foreach (var skill in SessionService.ParsedSkills)
+                    {
+                        bool alreadySelected = skills.Contains(skill, StringComparer.OrdinalIgnoreCase);
+                        @* Chip style changes based on whether the skill is already selected *@
+                        <span @onclick="@(() => SelectParsedSkill(skill))"
+                              style="display: inline-flex; align-items: center; gap: 4px; background-color: @(alreadySelected ? "var(--rz-base-300)" : "var(--rz-secondary)"); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem; cursor: @(alreadySelected ? "default" : "pointer"); opacity: @(alreadySelected ? "0.5" : "1"); transition: opacity 0.2s;">
+                            @if (!alreadySelected)
+                            {
+                                <span style="font-size: 0.75rem;">+</span>
+                            }
+                            @skill
+                        </span>
+                    }
+                </div>
+                <hr style="opacity: 0.2; margin-bottom: 1rem;" />
+            }
+
+            @* ---- MANUAL SKILL INPUT ----
+                Label changes based on whether parsed skills are present.
+                Skills are added one at a time via Enter key or the + button.
+                Duplicates are ignored case-insensitively. *@
+            <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">
+                @(SessionService.ParsedSkills.Any() ? "Add Additional Skills" : "Skills & Qualifications")
+            </RadzenText>
             <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
                 <RadzenTextBox @bind-Value="skillInput" Placeholder="e.g. C#, Project Management, AWS" Style="width: 100%;" @onkeydown="HandleKeyDown" />
                 <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary" Click="AddSkill" />
             </RadzenStack>
+
+            @* Active skills chip list — these are the skills that will be sent to the search API *@
             <div style="min-height: 2.5rem; margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start;">
                 @foreach (var skill in skills)
                 {
                     <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
                         @skill
-                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => RemoveSkill(skill))" Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                      Click="@(() => RemoveSkill(skill))"
+                                      Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
                     </span>
                 }
             </div>
         </RadzenColumn>
+
         <RadzenColumn Size="12" SizeLG="4">
             <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">Location</RadzenText>
             <RadzenTextBox @bind-Value="locationInput" Placeholder="e.g. New York" Style="width: 100%;" />
         </RadzenColumn>
+
         <RadzenColumn Size="12" SizeLG="2">
+            @* Empty label used to vertically align the checkbox with the text boxes above *@
             <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">&nbsp;</RadzenText>
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="height: 34px;">
                 <RadzenCheckBox @bind-Value="remoteOnly" />
@@ -40,9 +117,13 @@
             </RadzenStack>
         </RadzenColumn>
     </RadzenRow>
+
     <RadzenRow class="rz-mt-5">
         <RadzenColumn Size="12" SizeLG="3">
-            <RadzenButton Text="Search Jobs" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Click="RunSearch" IsBusy="isLoading" Style="width: 100%;" />
+            @* Disabled until the parser finishes initializing. IsBusy shows spinner while searching. *@
+            <RadzenButton Text="Search Jobs" Icon="search" ButtonStyle="ButtonStyle.Primary"
+                          Size="ButtonSize.Large" Click="RunSearch" IsBusy="isLoading"
+                          Disabled="checkingParser" Style="width: 100%;" />
         </RadzenColumn>
     </RadzenRow>
 </RadzenCard>
@@ -52,22 +133,16 @@
     <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" class="rz-mb-4">@errorMessage</RadzenAlert>
 }
 
+@* Results section — only shown after a successful search *@
 @if (searchResult != null)
 {
     <div class="rz-mb-4">
         <RadzenText TextStyle="TextStyle.H6" Style="margin-bottom: 0.5rem;">Results</RadzenText>
-        <RadzenRow Gap="0.5rem" AlignItems="AlignItems.Center" class="rz-mb-2">
-            @foreach (var summary in searchResult.ProviderSummaries)
-            {
-                <RadzenColumn>
-                    <RadzenBadge Text="@($"{summary.ProviderName}: {summary.ResultCount} results")" BadgeStyle="@(summary.HadError? BadgeStyle.Danger: BadgeStyle.Success)" />
-                </RadzenColumn>
-            }
-        </RadzenRow>
         <RadzenText TextStyle="TextStyle.Body1">Total jobs found: <strong>@searchResult.TotalFound</strong></RadzenText>
     </div>
 
-    <RadzenDataGrid Data="@searchResult.Jobs" TItem="Job" AllowPaging="true" PageSize="10" AllowSorting="true" Style="width: 100%;">
+    <RadzenDataGrid Data="@searchResult.Jobs" TItem="Job" AllowPaging="true" PageSize="10"
+                    AllowSorting="true" Style="width: 100%;">
         <Columns>
             <RadzenDataGridColumn TItem="Job" Property="Title" Title="Title" Width="200px" />
             <RadzenDataGridColumn TItem="Job" Property="Company" Title="Company" Width="150px" />
@@ -82,7 +157,9 @@
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="Job" Title="Track" Width="100px" Sortable="false">
                 <Template Context="job">
-                    <RadzenButton Text="Track" Icon="trip" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => TrackJob(job))" />
+                    @* TODO: Implement TrackJob — save this job to the DB and add it to the tracking page *@
+                    <RadzenButton Text="Track" Icon="trip" ButtonStyle="ButtonStyle.Secondary"
+                                  Size="ButtonSize.Small" Click="@(() => TrackJob(job))" />
                 </Template>
             </RadzenDataGridColumn>
         </Columns>
@@ -96,8 +173,45 @@
     private bool isLoading = false;
     private string? errorMessage = null;
     private JobSearchResult? searchResult = null;
+
+    // The active list of skills that will be sent to the search API
     private List<string> skills = new();
 
+    // Parser readiness state — Search button is disabled until parser is ready
+    private bool parserReady = false;
+    private bool checkingParser = true;
+
+    // Poll the Logic API on page load until the Python parser reports ready.
+    // Only the Search button is disabled during this time — the rest of the page is accessible.
+    protected override async Task OnInitializedAsync()
+    {
+        // Subscribe to skill change events so the UI updates if skills change
+        // on another page while this page is mounted
+        SessionService.OnSkillsChanged += StateHasChanged;
+
+        while (!parserReady)
+        {
+            parserReady = await ParserClientService.IsParserReadyAsync();
+            if (!parserReady)
+                await Task.Delay(3000); // Check every 3 seconds
+        }
+        checkingParser = false;
+    }
+
+    // Unsubscribe when the page is destroyed to prevent memory leaks
+    public void Dispose()
+    {
+        SessionService.OnSkillsChanged -= StateHasChanged;
+    }
+
+    // Adds a parsed skill to the active search list when clicked
+    private void SelectParsedSkill(string skill)
+    {
+        if (!skills.Contains(skill, StringComparer.OrdinalIgnoreCase))
+            skills.Add(skill);
+    }
+
+    // Adds a manually typed skill to the active search list
     private void AddSkill()
     {
         var trimmed = skillInput.Trim();
@@ -108,16 +222,20 @@
 
     private void RemoveSkill(string skill) => skills.Remove(skill);
 
+    // Allows adding a skill by pressing Enter in the text box
     private void HandleKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Enter") AddSkill();
     }
 
+    // TODO: Implement DB call to save the job to the tracked jobs table
+    // Once saved, the job should appear on the Tracking page
     private void TrackJob(Job job)
     {
-        // Placeholder - tracking functionality to be implemented with DB
+        // Placeholder — DB integration pending
     }
 
+    // Builds the search query and calls the Logic API via JobSearchClientService
     private async Task RunSearch()
     {
         if (!skills.Any())
@@ -135,7 +253,7 @@
             Keywords = skills,
             Location = locationInput,
             RemoteOnly = remoteOnly,
-            ResultsPerProvider = 10
+            ResultsPerProvider = 10 // Hard capped at 10 per provider
         };
 
         searchResult = await JobSearchService.SearchAsync(query);
