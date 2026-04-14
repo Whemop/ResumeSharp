@@ -69,5 +69,12 @@ namespace ResumeSharp.Client.Services
             _parsedSkills.Clear();
             OnSkillsChanged?.Invoke();
         }
+
+		public void AddMissingSkill(string skill)
+		{
+			if (!_parsedSkills.Contains(skill))
+				_parsedSkills.Add(skill);
+			OnSkillsChanged?.Invoke();
+		}
     }
 }
