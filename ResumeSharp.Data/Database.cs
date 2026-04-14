@@ -30,10 +30,10 @@ public class Database
             string createResumes = $"""
                 CREATE TABLE "Resumes" (
                 	"ResumeID"	INTEGER NOT NULL UNIQUE,
-                	"Name"	INTEGER NOT NULL,
-                	"Address"	INTEGER NOT NULL,
-                	"Email"	INTEGER NOT NULL,
-                	"PhoneNumber"	INTEGER NOT NULL,
+                	"Name"	TEXT NOT NULL,
+                	"Address"	TEXT NOT NULL,
+                	"Email"	TEXT NOT NULL,
+                	"PhoneNumber"	TEXT NOT NULL,
                 	"Skills"	TEXT NOT NULL,
                 	"Projects"	TEXT,
                 	"Awards"	TEXT,
@@ -123,7 +123,7 @@ public class Database
     public int InsertUpdateJob(Job job)
     {
         string query = "";
-        if (job.Id == NULL)
+        if (job.Id == null)
         {
             query = $"""
                 INSERT INTO Jobs (Title, Company, Location, Description, Link, PostedDate, EmploymentType, Salary, Source)
@@ -154,6 +154,33 @@ public class Database
         int rowsChanged = command.ExecuteNonQuery();
 
         connection.Close();
-        return rowChanged;
+        return rowsChanged;
     }
+
+    //public List<Resume> GetResumes()
+    //{
+    //    string query = $"""
+    //        SELECT *
+    //        FROM Resumes
+    //        """;
+
+    //    List<Resume> resumes = new List<Resume>();
+
+    //    connection.Open();
+    //    using var select = new SQLiteCommand(query, connection);
+    //    using var row = select.ExecuteReader();
+
+    //    if (row.HasRows)
+    //    {
+    //        while (row.Read())
+    //        {
+    //            Resume currResume = new Resume();
+    //            currResume.Id = row.GetInt32(0);
+    //            currResume.Name = row.GetString(1);
+    //            currResume.Address = row.GetString(2);
+    //            currResume.Email = row.GetString(3);
+    //            currResume.PhoneNumber = row.GetString(4);
+    //        }
+    //    }
+    //}
 }
