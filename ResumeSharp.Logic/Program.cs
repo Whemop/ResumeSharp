@@ -99,4 +99,14 @@ Console.WriteLine("Warming up parser - this may take a few minutes on first laun
 var parserService = app.Services.GetRequiredService<ResumeParserService>();
 Console.WriteLine("Parser ready.");
 
+// Ensure the Database directory exists before initializing
+var dbDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Database");
+Directory.CreateDirectory(dbDir); // Safe to call even if it already exists
+
+var db = new Database();
+if (!db.InitializeDatabaseTables())
+    Console.WriteLine("Database initialization failed or tables already exist.");
+else
+    Console.WriteLine("Database initialized successfully.");
+
 app.Run();

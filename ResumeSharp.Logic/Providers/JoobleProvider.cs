@@ -113,7 +113,7 @@ namespace ResumeSharp.Logic.Providers
         private Job MapToJob(JoobleResult result) => new Job
         {
             // Jooble returns ID as a long integer — convert to string for the shared model
-            Id = result.Id?.ToString(),
+            Id = null,
             Title = result.Title,
             Company = result.Company,
             Location = result.Location,

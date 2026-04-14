@@ -9,15 +9,20 @@ public class Database
     #pragma warning restore IDE0044 // Undo Ignore ^
     SQLiteConnection connection;
 
-    public Database() 
+    public Database()
     {
-        connectionString = $"Data Source=.\\Database\\{dbName}.db;Version=3;";
+        string dbDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Database");
+        connectionString = $"Data Source={Path.Combine(dbDir, dbName)}.db;Version=3;";
+        Console.WriteLine($"Database path: {Path.Combine(dbDir, dbName)}.db");
         connection = new SQLiteConnection(connectionString);
     }
+
     public Database(string databaseName)
     {
         dbName = databaseName;
-        connectionString = $"Data Source=.\\Database\\{dbName}.db;Version=3;";
+        string dbDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Database");
+        connectionString = $"Data Source={Path.Combine(dbDir, dbName)}.db;Version=3;";
+        Console.WriteLine($"Database path: {Path.Combine(dbDir, dbName)}.db");
         connection = new SQLiteConnection(connectionString);
     }
 
@@ -83,6 +88,7 @@ public class Database
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"Database error: {ex.Message}");
             return false;
         }
     }
@@ -123,7 +129,7 @@ public class Database
     public int InsertUpdateJob(Job job)
     {
         string query = "";
-        if (job.Id == NULL)
+        if (job.Id == null)
         {
             query = $"""
                 INSERT INTO Jobs (Title, Company, Location, Description, Link, PostedDate, EmploymentType, Salary, Source)
@@ -154,6 +160,6 @@ public class Database
         int rowsChanged = command.ExecuteNonQuery();
 
         connection.Close();
-        return rowChanged;
+        return rowsChanged;
     }
 }

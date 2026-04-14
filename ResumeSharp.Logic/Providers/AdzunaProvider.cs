@@ -116,7 +116,7 @@ namespace ResumeSharp.Logic.Providers
         // Transfrom external API format into internal app format
         private Job MapToJob(AdzunaResult result) => new Job
         {
-            Id = result.Id,
+            Id = null,
             Title = result.Title,
             Company = result.Company?.DisplayName ?? "Unknown",
             Location = result.Location?.DisplayName ?? "Unknown",
