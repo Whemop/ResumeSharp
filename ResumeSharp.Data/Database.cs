@@ -157,6 +157,24 @@ public class Database
         return rowsChanged;
     }
 
+    public int DeleteJobByID(int jobID)
+    {
+        string query = $"""
+            DELETE 
+            FROM Jobs 
+            WHERE JobID = {jobID}
+            """;
+
+        connection.Open();
+
+        using var command = new SQLiteCommand(query, connection);
+        int rowsDeleted = command.ExecuteNonQuery();
+
+        connection.Close();
+
+        return rowsDeleted;
+    }
+
     public List<Resume> GetResumes()
     {
         string query = $"""
@@ -261,5 +279,23 @@ public class Database
 
         connection.Close();
         return rowsChanged;
+    }
+
+    public int DeleteResumeMyID(int resumeID)
+    {
+        string query = $"""
+            DELETE 
+            FROM Resumes 
+            WHERE ResumeID = {resumeID}
+            """;
+
+        connection.Open();
+
+        using var command = new SQLiteCommand(query, connection);
+        int rowsDeleted = command.ExecuteNonQuery();
+
+        connection.Close();
+
+        return rowsDeleted;
     }
 }
