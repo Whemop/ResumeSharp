@@ -8,11 +8,15 @@ namespace ResumeSharp.Shared.Models
 {
     public class Resume
     {
-        public Contact Owner { get; set; }
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string Address { get; set; }
+        public string Email { get; set; }
+        public string PhoneNumber { get; set; }
         public List<string> Skills { get; set; }
         public List<string>? Projects { get; set; }
         public List<string>? Awards { get; set; }
-        public List<JobExperience> Experiences { get; set; }
-        public List<Contact>? Contacts { get; set; }
+        public List<string>? Experiences { get; set; }
+        
     }
 }
