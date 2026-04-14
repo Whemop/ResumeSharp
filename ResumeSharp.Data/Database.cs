@@ -157,30 +157,109 @@ public class Database
         return rowsChanged;
     }
 
-    //public List<Resume> GetResumes()
-    //{
-    //    string query = $"""
-    //        SELECT *
-    //        FROM Resumes
-    //        """;
+    public List<Resume> GetResumes()
+    {
+        string query = $"""
+            SELECT *
+            FROM Resumes
+            """;
 
-    //    List<Resume> resumes = new List<Resume>();
+        List<Resume> resumes = new List<Resume>();
 
-    //    connection.Open();
-    //    using var select = new SQLiteCommand(query, connection);
-    //    using var row = select.ExecuteReader();
+        connection.Open();
+        using var select = new SQLiteCommand(query, connection);
+        using var row = select.ExecuteReader();
 
-    //    if (row.HasRows)
-    //    {
-    //        while (row.Read())
-    //        {
-    //            Resume currResume = new Resume();
-    //            currResume.Id = row.GetInt32(0);
-    //            currResume.Name = row.GetString(1);
-    //            currResume.Address = row.GetString(2);
-    //            currResume.Email = row.GetString(3);
-    //            currResume.PhoneNumber = row.GetString(4);
-    //        }
-    //    }
-    //}
+        if (row.HasRows)
+        {
+            while (row.Read())
+            {
+                Resume currResume = new Resume();
+                currResume.Id = row.GetInt32(0);
+                currResume.Name = row.GetString(1);
+                currResume.Address = row.GetString(2);
+                currResume.Email = row.GetString(3);
+                currResume.PhoneNumber = row.GetString(4);
+                currResume.Skills = row.GetString(5).Split('|').ToList();
+                currResume.Projects = row.GetString(6).Split('|').ToList();
+                currResume.Awards = row.GetString(7).Split('|').ToList();
+                currResume.Experiences = row.GetString(8).Split('|').ToList();
+                resumes.Add(currResume);
+            }
+        }
+
+        connection.Close();
+
+        return resumes;
+    }
+
+    public Resume GetResumeByID(int resumeID)
+    {
+        string query = $"""
+            SELECT *
+            FROM Resumes
+            WHERE ResumeID = {resumeID}
+            """;
+
+        Resume result = new Resume();
+
+        connection.Open();
+        using var select = new SQLiteCommand(query, connection);
+        using var row = select.ExecuteReader();
+
+        while (row.Read())
+        {
+            result.Id = row.GetInt32(0);
+            result.Name = row.GetString(1);
+            result.Address = row.GetString(2);
+            result.Email = row.GetString(3);
+            result.PhoneNumber = row.GetString(4);
+            result.Skills = row.GetString(5).Split('|').ToList();
+            result.Projects = row.GetString(6).Split('|').ToList();
+            result.Awards = row.GetString(7).Split('|').ToList();
+            result.Experiences = row.GetString(8).Split('|').ToList();
+        }
+
+        connection.Close();
+
+        return result;
+    }
+
+    public int InsertUpdateResume(Resume resume)
+    {
+        string query = "";
+        if (resume.Id == null)
+        {
+            query = $"""
+                INSERT INTO Resumes (Name, Address, Email, PhoneNumber, Skills, Projects, Awards, Experiences)
+                VALUES ('{resume.Name}','{resume.Address}','{resume.Email}','{resume.PhoneNumber}',
+                        '{string.Join("|", resume.Skills)}','{string.Join("|", resume.Projects)}',
+                        '{string.Join("|", resume.Awards)}','{string.Join("|", resume.Experiences)}')
+                """;
+        }
+        else
+        {
+            query = $"""
+                UPDATE Resumes
+                SET
+                	Name = '{resume.Name}',
+                    Address = '{resume.Address}',
+                    Email = '{resume.Email}',
+                    PhoneNumber = '{resume.PhoneNumber}',
+                    Skills = '{string.Join("|", resume.Skills)}',
+                    Projects = '{string.Join("|", resume.Projects)}',
+                    Awards = '{string.Join("|", resume.Awards)}',
+                    Experiences '{string.Join("|", resume.Experiences)}'
+                WHERE ResumeID = {resume.Id}
+                """;
+        }
+
+        connection.Open();
+        using var command = new SQLiteCommand(query, connection);
+
+        int rowsChanged = command.ExecuteNonQuery();
+
+        connection.Close();
+        return rowsChanged;
+    }
 }

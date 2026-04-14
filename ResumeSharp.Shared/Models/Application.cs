@@ -6,8 +6,9 @@ using System.Threading.Tasks;
 
 namespace ResumeSharp.Shared.Models
 {
-    public class JobExperience
+    public class Application
     {
+        public int? Id { get; set; }
         public Job Job { get; set; }
         public DateTime Date { get; set; }
         public ApplicationStatus Status { get; set; }
