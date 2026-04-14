@@ -281,12 +281,125 @@ public class Database
         return rowsChanged;
     }
 
-    public int DeleteResumeMyID(int resumeID)
+    public int DeleteResumeByID(int resumeID)
     {
         string query = $"""
             DELETE 
             FROM Resumes 
             WHERE ResumeID = {resumeID}
+            """;
+
+        connection.Open();
+
+        using var command = new SQLiteCommand(query, connection);
+        int rowsDeleted = command.ExecuteNonQuery();
+
+        connection.Close();
+
+        return rowsDeleted;
+    }
+
+    public List<Application> GetApplications()
+    {
+        string query = $"""
+            SELECT *
+            FROM Applications
+            """;
+
+        List<Application> applications = new List<Application>();
+
+        connection.Open();
+        using var select = new SQLiteCommand(query, connection);
+        using var row = select.ExecuteReader();
+
+        if (row.HasRows)
+        {
+            while (row.Read())
+            {
+                Application currApplication = new Application();
+                currApplication.Id = row.GetInt32(0);
+                currApplication.Resume = GetResumeByID(row.GetInt32(1));
+                currApplication.Date = row.GetString(2);
+                currApplication.Status = row.GetInt32(3);
+                currApplication.Job = GetJobByID(row.GetInt32(4));
+                applications.Add(currApplication);
+            }
+        }
+
+        connection.Close();
+
+        return applications;
+    }
+
+    public Application GetApplicationByID(int applicationID)
+    {
+        string query = $"""
+            SELECT *
+            FROM Applications
+            WHERE ApplicationID = {applicationID}
+            """;
+
+        Application result = new Application();
+
+        connection.Open();
+        using var select = new SQLiteCommand(query, connection);
+        using var row = select.ExecuteReader();
+
+        if (row.HasRows)
+        {
+            while (row.Read())
+            {
+                result.Id = row.GetInt32(0);
+                result.Resume = GetResumeByID(row.GetInt32(1));
+                result.Date = row.GetString(2);
+                result.Status = row.GetInt32(3);
+                result.Job = GetJobByID(row.GetInt32(4));
+            }
+        }
+
+        connection.Close();
+
+        return result;
+    }
+
+    public int InsertUpdateApplication(Application application)
+    {
+        string query = "";
+        if (application.Id == null)
+        {
+            query = $"""
+                INSERT INTO Applications (ResumeID, Date, Status, Job)
+                VALUES ('{application.Resume.Id}','{application.Date}','{application.Status}','{application.Job.Id}')
+                """;
+        }
+        else
+        {
+            query = $"""
+                UPDATE Applications
+                SET
+                	ResumeID = '{application.Resume.Id}',
+                    Date = '{application.Date}',
+                    Status = '{application.Status}',
+                    Job = '{application.Job.Id}',
+                WHERE ResumeID = {application.Id}
+                """;
+        }
+
+        connection.Open();
+        using var command = new SQLiteCommand(query, connection);
+
+        int rowsChanged = command.ExecuteNonQuery();
+
+        connection.Close();
+        return rowsChanged;
+    }
+
+    public int DeleteApplicationByID(int applicationID)
+    {
+        string query = $"""
+            DELETE 
+            FROM Applications 
+            WHERE ApplicationID = {applicationID}
             """;
 
         connection.Open();
