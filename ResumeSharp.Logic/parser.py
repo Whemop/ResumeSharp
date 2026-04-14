@@ -53,26 +53,26 @@ def extract_resume_file(resume_path):
     try:
         from pathlib import Path
     except ImportError:
-        raise ImportError(
-            "Extracting resume requires pathlib. View in requirements.txt. Install it with: pip install pathlib")
+        raise ImportError("Extracting resume requires pathlib. View in requirements.txt. Install it with: pip install pathlib")
 
+    # find resume path
     path = Path(resume_path)
     if not path.exists():
         raise FileNotFoundError(f"Resume file can't be found at: {resume_path}")
     if not path.is_file():
         raise ImportError(f"No file found at: {resume_path}")
 
+    # get extension type and check
     ext = path.suffix.lower()
     if ext not in allowed_extension:
-        raise ImportError(f"Unsupported file type provided: {ext}"
-                          f"Supported file type include:{','.join(allowed_extension)}")
+        raise ImportError(f"Unsupported file type provided: {ext}" f"Supported file type include:{','.join(allowed_extension)}")
 
+    # if text extension is a PDF
     if ext == ".pdf":
         try:
             import pdfplumber
         except ImportError:
-            raise ImportError(
-                "Extracting PDF requires pdfplumber. View in requirements.txt. Install it with: pip install pdfplumber")
+            raise ImportError("Extracting PDF requires pdfplumber. View in requirements.txt. Install it with: pip install pdfplumber")
 
         reader = pdfplumber.open(str(path))
         if not reader.pages:
@@ -81,9 +81,9 @@ def extract_resume_file(resume_path):
         try:
             file_contents = ""
             for page in reader.pages:
+                # Case Error: New extraction to handle if there is a sidebar PDF
                 text = page.extract_text()
                 if text:
-                    #clean_text = text.replace("\x00", '') testing for some resumes
                     file_contents += text + "\n"
             if not file_contents:
                 raise ImportError("Provide file is empty")
@@ -92,12 +92,12 @@ def extract_resume_file(resume_path):
 
         return file_contents
 
+    # if text extension is a docx
     elif ext == ".docx":
         try:
             import docx
         except ImportError:
-            raise ImportError(
-                "Extracting docx requires python-docx. View in requirements.txt. Install it with: pip install python-docx")
+            raise ImportError("Extracting docx requires python-docx. View in requirements.txt. Install it with: pip install python-docx")
 
         try:
             doc = docx.Document(str(path))
@@ -112,12 +112,12 @@ def extract_resume_file(resume_path):
 
         return file_contents
 
+    # if text extension is a doc
     elif ext == ".doc":
         try:
             from spire.doc import Document
         except ImportError:
-            raise ImportError(
-                "Error: Extracting docx requires python-docx. View in requirements.txt. Install it with: pip install python-docx")
+            raise ImportError("Error: Extracting docx requires python-docx. View in requirements.txt. Install it with: pip install python-docx")
 
         try:
             doc = Document()
@@ -132,6 +132,7 @@ def extract_resume_file(resume_path):
 
         return file_contents
 
+    # if text extension is a txt
     elif ext == ".txt":
         try:
             with open(path, 'r', encoding='utf-8') as f:
@@ -157,10 +158,7 @@ def extract_resume_file(resume_path):
 # ---------------------------- TEXT CLEANING AND PREPROCESSING ----------------------------
 #==========================================================================================================================================
 def text_preprocessing(text):
-
-    # Testing Unicode for PDF
-    #cleaned_text = unicodedata.normalize("NFC", text) #NFKC
-
+    # Remove leader markers from text file using regex
     leading_markers_regex = r"^[\-*•▪▸►‣]\s*"
     cleaned_text = re.sub(leading_markers_regex, "", text, flags=re.MULTILINE)
 
@@ -198,21 +196,83 @@ def text_preprocessing(text):
 # ---------------------------- Text Normalizer ----------------------------
 #==========================================================================================================================================
 def text_normalizer(line):
+    # all lower text
     clean_line = line.strip().lower()
 
+    # whitespace
     whitespace_regex = r'\s+'
     clean_line = re.sub(whitespace_regex, " ", clean_line)  # remove any middle whitespace
 
+    # any leftover markers
     multi_markers_regex = r'(?<=\S)\s*([\-\*\•])\s*'
     clean_line = re.sub(multi_markers_regex, ", ", clean_line)
 
+    # any leftover markers
     remove_markers_regex = r'^[\-\*\•]\s*'
     clean_line = re.sub(remove_markers_regex, "", clean_line, flags=re.MULTILINE)
 
     return clean_line
 
+#==========================================================================================================================================
+
+
+
+
+# ---------------------------- Extract User info ----------------------------
+#==========================================================================================================================================
+
+# Common resume regexs
+email_pattern = re.compile(r'\b[A-Za-z0-9._%+-]+\s*@\s*[A-Za-z0-9.-]+\s*(?:\.\s*[A-Za-z]{2,})+\b')
+phone_pattern = re.compile(r"[+(]?[\d\s\-().]{7,15}\d")
+links_pattern = re.compile(r'(https?://\S+|www\.\S+)')
+addresses_pattern = re.compile(r'\d{1,5}\s+\w+(\s\w+)*\s(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr)\b\.?')
+
+def extract_user_info(text):
+    info = {}
+
+    # automatic detection and classification of named entities
+    header_text = nlp(text[:1800])
+    for ent in header_text.ents:
+        if ent.label_ == "PERSON" and "name" not in info:
+            info["name"] = ent.text.strip()
+        #spaCy, GPE (Geopolitical Entity)
+        # Named Entity Recognition (NER) label for Non-GPE (Geopolitical Entity) locations, such as mountains, bodies of water, and region
+        elif ent.label_ in ("GPE", "LOC") and "location" not in info: # testing
+            info["location"] = ent.text.strip()
+
+    # re capturing groups
+    search_regex = email_pattern.search(text)
+    if search_regex:
+        info["email"] = search_regex.group()
+
+    search_regex = phone_pattern.search(text)
+    if search_regex:
+        info["phone"] = search_regex.group()
+
+    search_regex = links_pattern.search(text)
+    if search_regex:
+        info["url"] = search_regex.group()
+
+    search_regex = addresses_pattern.search(text)
+    if search_regex: # backup address
+        info["address"] = search_regex.group()
+
+    return info
+#==========================================================================================================================================
+
+
+
 
 # ------------ PARSE AND BUILD HEADER SECTIONS ------------
+#==========================================================================================================================================
+def extract_skills(skill_section):
+    skill_section = "\n".join(skill_section)
+
+    skill_text = nlp(skill_section)
+    skills = [chunk.text for chunk in skill_text.noun_chunks]
+
+    return skills
+
 # Check known headers
 # Check for unknown headers by semantic similarity
 def parse_sections(text, headers):
@@ -232,8 +292,13 @@ def parse_sections(text, headers):
     header_embeddings = model.encode(list(lookup.keys()), convert_to_tensor=True)
 
     sections = {}
-    #unknown_output = [] -- testing
-    current_section = None # -- may need switch to include user info
+
+    # Add user info into sections
+    user_info = extract_user_info(clean_extracted_text)
+    if user_info:
+        sections["user"] = user_info
+
+    current_section = None
 
     for line in text.splitlines():
         current_line = text_normalizer(line) #normalize text check if is header
@@ -273,19 +338,11 @@ def parse_sections(text, headers):
         if current_section:
             sections[current_section].append(current_line)
 
+    # Reformat skills in separate strings
+    if sections["skills"]:
+        skills = extract_skills(sections["skills"])
+        sections["skills"] = skills
+
     return sections
-    
+
 #==========================================================================================================================================
-
-
-
-
-    
-def extract_skills(skill_section):
-    skill_section = "\n".join(skill_section)
-
-    skill_text = nlp(skill_section)
-    skills = [chunk.text for chunk in skill_text.noun_chunks]
-
-    return skills
-
