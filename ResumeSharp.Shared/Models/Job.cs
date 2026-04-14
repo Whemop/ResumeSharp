@@ -6,7 +6,7 @@ namespace ResumeSharp.Shared.Models
 {
     public class Job
     {
-        public string Id { get; set; }
+        public int? Id { get; set; }
         public string Title { get; set; }
         public string Company { get; set; }
         public string Location { get; set; }
