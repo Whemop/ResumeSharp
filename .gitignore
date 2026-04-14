@@ -541,3 +541,5 @@ obj/Debug/net8.0/ResumeSharp.AssemblyInfo.cs
 .vs/ResumeSharp/v17/DocumentLayout.json
 .vs/ResumeSharp/v17/DocumentLayout.backup.json
 .vs/ResumeSharp/v17/.suo
+ResumeSharp.Data/Database/db_resumesharp.db
+ResumeSharp.Data/Database/db_resumesharp.db-journal
