@@ -61,21 +61,21 @@
     <RadzenCard Variant="Variant.Outlined">
         <RadzenText TextStyle="TextStyle.DisplayH5" class="rz-mb-6"><strong>Select Action</strong></RadzenText>
         <RadzenRow>
-            <RadzenColumn Size="12" SizeMD="4">
+            <RadzenColumn Size="12" SizeMD="4" Visible=false>
                 <RadzenCard Variant="Variant.Filled" @onclick="OnManualClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Manually Form</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="book_2" Style="--rz-icon-size: 4rem" /></div>
                     <RadzenText TextStyle="TextStyle.Subtitle2">Fill out the resume form manually.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
-            <RadzenColumn Size="12" SizeMD="4">
+            <RadzenColumn Size="12" SizeMD="6">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnUploadClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Upload Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Upload" Style="--rz-icon-size: 4rem" /></div>
                     <RadzenText TextStyle="TextStyle.Subtitle2">Select to upload a resume.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
-            <RadzenColumn Size="12" SizeMD="4">
+            <RadzenColumn Size="12" SizeMD="6">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnModifyClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Resume History / Modify Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Database" Style="--rz-icon-size: 4rem" /></div>
@@ -89,6 +89,7 @@
     <p>@ButtonClicked</p>
 
     @* ---- MANUAL ENTRY SECTION ---- *@
+	@* ---- CURRENTLY DISABLED   ---- *@
     <RadzenStack Visible="@showManual" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap" Gap="1rem" Style="width: 100%">
         @* RadzenTemplateForm handles validation — Submit fires on valid, InvalidSubmit fires on invalid *@
         <RadzenTemplateForm TItem="ResumeForm" Data="@form" Submit=@OnSubmit InvalidSubmit=@OnInvalidSubmit Style="width:100%">
@@ -263,9 +264,17 @@
                         </span>
                     }
                 </div>
-                <RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
-                              Size="ButtonSize.Small" Click="@(() => SessionService.ClearParsedSkills())"
-                              Style="margin-top: 1rem;" />
+                
+				<RadzenTextBox Placeholder="Add missing skill" @bind-Value="@additionalSkill" />
+				<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
+							  Click="@(() => SessionService.AddMissingSkill(additionalSkill))" />
+				<RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
+							  Size="ButtonSize.Medium" Click="@(() => SessionService.ClearParsedSkills())"
+							  Style="margin-top: 1rem;" />
+				<br />
+				<br />
+				<RadzenButton Text="Upload to Database" Icon="Upload" ButtonStyle="ButtonStyle.Primary"
+								Size="ButtonSize.Large" Click=@uploadToDB />
             </RadzenCard>
         }
     </RadzenStack>
@@ -282,107 +291,120 @@
 
 </RadzenStack>
 
+
+
+
 @code {
-    // Model representing the manual resume entry form
-    class ResumeForm
-    {
-        public string FirstName { get; set; }
-        public string LastName { get; set; }
-        public string Email { get; set; }
-        public string PhoneNum { get; set; }
-        public string Summary { get; set; }
-        public string Education { get; set; }
-        public string Experience { get; set; }
-        public string Skills { get; set; }
+	// Model representing the manual resume entry form
+	class ResumeForm
+	{
+		public string FirstName { get; set; }
+		public string LastName { get; set; }
+		public string Email { get; set; }
+		public string PhoneNum { get; set; }
+		public string Summary { get; set; }
+		public string Education { get; set; }
+		public string Experience { get; set; }
+		public string Skills { get; set; }
 
-        public ResumeForm()
-        {
-            FirstName = "";
-            LastName = "";
-            Email = "";
-            PhoneNum = "";
-            Summary = "";
-            Education = "";
-            Experience = "";
-            Skills = "";
-        }
-    }
+		public ResumeForm()
+		{
+			FirstName = "";
+			LastName = "";
+			Email = "";
+			PhoneNum = "";
+			Summary = "";
+			Education = "";
+			Experience = "";
+			Skills = "";
+		}
+	}
 
-    private int maxLength = 1000;
+	private int maxLength = 1000;
 
-    // Tracks which section is currently visible
-    private string ButtonClicked = "";
-    private bool showManual = false;
-    private bool showUpload = false;
-    private bool showModify = false;
+	// Tracks which section is currently visible
+	private string ButtonClicked = "";
+	private bool showManual = false;
+	private bool showUpload = false;
+	private bool showModify = false;
 
-    // Debug output string — remove once DB saving is implemented
-    private string savedForm = "";
+	// Debug output string — remove once DB saving is implemented
+	private string savedForm = "";
 
-    // Upload state tracking
-    private string uploadedFileName = string.Empty;
-    private bool isParsing = false;
-    private bool parseError = false;
+	// Temporarily hold a skill to add that parser missed
+	private string additionalSkill = "";
 
-    // Parser readiness state — upload button is disabled until parser is ready
-    private bool parserReady = false;
-    private bool checkingParser = true;
+	// Upload state tracking
+	private string uploadedFileName = string.Empty;
+	private bool isParsing = false;
+	private bool parseError = false;
 
-    ResumeForm form = new ResumeForm();
+	// Parser readiness state — upload button is disabled until parser is ready
+	private bool parserReady = false;
+	private bool checkingParser = true;
 
-    // Poll the Logic API on page load until the Python parser reports ready.
-    // Only the upload button is disabled during this time — the rest of the page is accessible.
-    protected override async Task OnInitializedAsync()
-    {
-        while (!parserReady)
-        {
-            parserReady = await ParserClientService.IsParserReadyAsync();
-            if (!parserReady)
-                await Task.Delay(3000); // Check every 3 seconds
-        }
-        checkingParser = false;
-    }
+	ResumeForm form = new ResumeForm();
 
-    // Programmatically triggers the hidden file input via JavaScript
-    private async Task TriggerFilePicker()
-    {
-        await JS.InvokeVoidAsync("eval", "document.getElementById('resumeFileInput').click()");
-    }
+	// Poll the Logic API on page load until the Python parser reports ready.
+	// Only the upload button is disabled during this time — the rest of the page is accessible.
+	protected override async Task OnInitializedAsync()
+	{
+		while (!parserReady)
+		{
+			parserReady = await ParserClientService.IsParserReadyAsync();
+			if (!parserReady)
+				await Task.Delay(3000); // Check every 3 seconds
+		}
+		checkingParser = false;
+	}
 
-    // Handles file selection — sends file to the parser API and stores skills in session
-    private async Task HandleFileUpload(InputFileChangeEventArgs e)
-    {
-        var file = e.File;
-        if (file == null) return;
+	// Programmatically triggers the hidden file input via JavaScript
+	private async Task TriggerFilePicker()
+	{
+		await JS.InvokeVoidAsync("eval", "document.getElementById('resumeFileInput').click()");
+	}
 
-        uploadedFileName = file.Name;
-        isParsing = true;
-        parseError = false;
-        StateHasChanged(); // Force UI update to show loading state before async work begins
+	// Handles file selection — sends file to the parser API and stores skills in session
+	private async Task HandleFileUpload(InputFileChangeEventArgs e)
+	{
+		var file = e.File;
+		if (file == null) return;
 
-        try
-        {
-            // Stream file to the parser API (max 10MB)
-            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-            var skills = await ParserClientService.ParseResumeAsync(stream, file.Name);
+		uploadedFileName = file.Name;
+		isParsing = true;
+		parseError = false;
+		StateHasChanged(); // Force UI update to show loading state before async work begins
 
-            if (skills.Any())
-                // TODO: When DB is ready, save skills here tied to the resume record
-                // For now, stores in memory via ResumeSessionService
-                SessionService.SetParsedSkills(skills);
-            else
-                parseError = true;
-        }
-        catch
-        {
-            parseError = true;
-        }
-        finally
-        {
-            isParsing = false;
-            StateHasChanged();
-        }
-    }
+		try
+		{
+			// Stream file to the parser API (max 10MB)
+			using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+			var skills = await ParserClientService.ParseResumeAsync(stream, file.Name);
+
+			if (skills.Any())
+				// TODO: When DB is ready, save skills here tied to the resume record
+				// For now, stores in memory via ResumeSessionService
+				SessionService.SetParsedSkills(skills);
+			else
+				parseError = true;
+		}
+		catch
+		{
+			parseError = true;
+		}
+		finally
+		{
+			isParsing = false;
+			StateHasChanged();
+		}
+	}
+
+	// TODO
+	// Save uploaded resume to DB
+	void uploadToDB()
+	{
+		
+	}
 
     // Section visibility handlers — only one section shows at a time
     void OnManualClick()
