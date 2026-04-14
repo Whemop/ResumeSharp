@@ -1,6 +1,36 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+// ============================================================
+// JobSearchService.cs
+// Project: ResumeSharp.Logic
+//
+// Purpose:
+// The central wrapper service for all job search functionality.
+// Orchestrates parallel calls to all registered job API providers,
+// aggregates their results, deduplicates jobs that appear across
+// multiple providers, and returns a unified JobSearchResult.
+//
+// This is the single point of contact for job searching —
+// controllers and other services should call this rather than
+// individual providers directly.
+//
+// Registered as: Scoped in Program.cs
+//
+// How it works:
+// 1. Filters out unconfigured providers (missing API keys)
+// 2. Calls all configured providers simultaneously via Task.WhenAll
+// 3. Collects results and per-provider summaries
+// 4. Deduplicates jobs by normalized title + company name
+// 5. Returns the combined result
+//
+// Adding a new provider:
+// Register it in Program.cs as IJobSearchProvider and it will
+// automatically be picked up here — no changes to this file needed.
+//
+// ============================================================
+
+
 using System.Linq;
 using System.Threading.Tasks;
 using ResumeSharp.Shared.Models;
@@ -15,16 +45,25 @@ namespace ResumeSharp.Logic.Services
 
         public JobSearchService(IEnumerable<IJobSearchProvider> providers)
         {
+            // All registered IJobSearchProvider implementations are injected here
+            // by ASP.NET Core's dependency injection container
             _providers = providers;
         }
 
+        /// <summary>
+        /// Runs a job search across all configured providers in parallel,
+        /// deduplicates the results, and returns a unified JobSearchResult.
+        /// </summary>
         public async Task<JobSearchResult> SearchAsync(JobSearchQuery query)
         {
             var allJobs = new List<Job>();
             var errors = new List<string>();
             var providerSummaries = new List<ProviderSummary>();
 
-            // Run all configured providers in parallel
+            // Build a task for each configured provider and run them all in parallel.
+            // Unconfigured providers (missing API keys) are skipped here.
+            // Each task catches its own exceptions so one failing provider
+            // doesn't prevent the others from returning results.
             var tasks = _providers
                 .Where(p => p.IsConfigured)
                 .Select(async p =>
@@ -55,7 +94,9 @@ namespace ResumeSharp.Logic.Services
                 allJobs.AddRange(result.Jobs);
             }
 
-            // Deduplicate across provider by matching on title + company
+            // Deduplicate jobs that appear across multiple providers.
+            // Jobs are considered duplicates if they have the same normalized title and company.
+            // The first occurrence (from whichever provider returned it first) is kept.
             var deduplicated = allJobs
                 .GroupBy(j => $"{Normalize(j.Title)}|{Normalize(j.Company)}")
                 .Select(global => global.First())
@@ -70,7 +111,9 @@ namespace ResumeSharp.Logic.Services
             };
         }
 
-        // Normalize strings for duplication comparison
+        // Normalizes a string for deduplication comparison by trimming
+        // whitespace and converting to lowercase. This ensures that
+        // "Software Engineer" and "software engineer" are treated as the same.
         private string Normalize(string input)
         {
             if (string.IsNullOrEmpty(input)) return string.Empty;

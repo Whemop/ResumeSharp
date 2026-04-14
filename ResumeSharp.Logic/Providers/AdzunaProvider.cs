@@ -1,4 +1,35 @@
-﻿using System;
+﻿// ============================================================
+// AdzunaProvider.cs
+// Project: ResumeSharp.Logic
+//
+// Purpose:
+// Implements IJobSearchProvider for the Adzuna job search API.
+// Handles authentication, URL construction, HTTP requests,
+// and normalization of Adzuna's response format into the
+// shared Job model.
+//
+// API Details:
+// - Base URL: https://api.adzuna.com/v1/api/jobs/{country}/search/1
+// - Auth: App ID and App Key passed as query parameters
+// - Method: GET
+// - Docs: https://developer.adzuna.com
+//
+// API Key Setup:
+// Keys are read from configuration (appsettings.json or User Secrets).
+// Required keys: ApiKeys:Adzuna:AppId and ApiKeys:Adzuna:AppKey
+// Register at https://developer.adzuna.com to get credentials.
+//
+// Known Quirks:
+// - Adzuna returns an invalid Content-Type header, so we cannot
+//   use GetFromJsonAsync. Instead we read raw bytes and deserialize
+//   manually to bypass the content-type validation.
+// - Salary is often returned as the same min and max value when
+//   only one data point is available — this is expected behavior.
+// - Descriptions are truncated snippets, not full job descriptions.
+//
+// ============================================================
+
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Net.Http;
@@ -16,12 +47,15 @@ namespace ResumeSharp.Logic.Providers
         private readonly string _appKey;
 
         public string ProviderName => "Adzuna";
+
+        // Only configured if both App ID and App Key are present
         public bool IsConfigured => !string.IsNullOrEmpty(_appId) && !string.IsNullOrEmpty(_appKey);
 
         public AdzunaProvider(IHttpClientFactory httpClientFactory, IConfiguration config)
         {
             _httpClientFactory = httpClientFactory; // Save HttpClient
-            _appId = config["ApiKeys:Adzuna:AppId"] ?? string.Empty; // Read API keys from JSON
+            // Read credentials from appsettings.json or User Secrets
+            _appId = config["ApiKeys:Adzuna:AppId"] ?? string.Empty; 
             _appKey = config["ApiKeys:Adzuna:AppKey"] ?? string.Empty;
         }
 
@@ -38,6 +72,7 @@ namespace ResumeSharp.Logic.Providers
 
             // Adzuna requires country code in the URL - defaulting to "us"
             var country = "us";
+            // URL-encode keywords so special characters like C# don't break the request
             var keywords = Uri.EscapeDataString(query.GetKeywordString()); // Changes url to acceptable format Ex. C# developer remote -> C#%23%20developer%20remote
             // Build out the url and have conditional checks for location or remote work
             var url = $"https://api.adzuna.com/v1/api/jobs/{country}/search/1" + 
@@ -46,9 +81,11 @@ namespace ResumeSharp.Logic.Providers
                       $"&results_per_page={query.ResultsPerProvider}" +
                       $"&what={keywords}";
 
+            // Append optional location filter
             if (!string.IsNullOrEmpty(query.Location))
                 url += $"&where={Uri.EscapeDataString(query.Location)}";
 
+            // Filter by remote jobs — appends "remote" to title search
             if (query.RemoteOnly)
                 url += "&title_only=remote";
 
@@ -60,7 +97,9 @@ namespace ResumeSharp.Logic.Providers
                 var httpResponse = await _httpClient.SendAsync(request);
                 httpResponse.EnsureSuccessStatusCode();
 
-                // Read as raw bytes to bypass the invalid content-type header Adzuna sends
+                // Read as raw bytes rather than using ReadFromJsonAsync because Adzuna
+                // returns a malformed Content-Type header that causes ReadFromJsonAsync
+                // to throw. Reading bytes and deserializing manually bypasses this check.
                 var bytes = await httpResponse.Content.ReadAsByteArrayAsync();
                 var json = Encoding.UTF8.GetString(bytes);
                 var response = System.Text.Json.JsonSerializer.Deserialize<AdzunaResponse>(json);
@@ -84,6 +123,7 @@ namespace ResumeSharp.Logic.Providers
             Description = result.Description,
             Url = result.RedirectUrl,
             DatePosted = result.Created,
+            // Format salary range if available — Adzuna often returns same value for min/max
             Salary = result.SalaryMin.HasValue
                         ? $"{result.SalaryMin:C0} - {result.SalaryMax:C0}" // Currency formatting
                         : null,
