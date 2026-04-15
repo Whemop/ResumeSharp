@@ -32,19 +32,19 @@ public class Database
         {
             connection.Open();
 
-            string createResumes = $"""
-                CREATE TABLE IF NOT EXISTS "Jobs" (
-                    "ResumeID"          INTEGER NOT NULL UNIQUE,
-                    "Title"          TEXT,
-                    "Company"        TEXT,
-                    "Location"       TEXT,
-                    "Description"    TEXT,
-                    "Link"           TEXT,
-                    "PostedDate"     TEXT,
-                    "EmploymentType" TEXT,
-                    "Salary"         TEXT,
-                    "Source"         TEXT,
-                    PRIMARY KEY("JobID" AUTOINCREMENT)
+            string createResumes = """
+                CREATE TABLE IF NOT EXISTS "Resumes" (
+                    "ResumeID"    INTEGER NOT NULL UNIQUE,
+                    "Name"        TEXT,
+                    "Address"     TEXT,
+                    "Email"       TEXT,
+                    "PhoneNumber" TEXT,
+                    "Skills"      TEXT,
+                    "Projects"    TEXT,
+                    "Awards"      TEXT,
+                    "Experiences" TEXT,
+                    "IsDefault"   INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY("ResumeID" AUTOINCREMENT)
                 )
                 """;
             string createJobs = $"""
@@ -250,69 +250,150 @@ public class Database
 
     public List<Resume> GetResumes()
     {
-        string query = $"""
-            SELECT *
-            FROM Resumes
-            """;
-
         List<Resume> resumes = new List<Resume>();
-
         connection.Open();
-        using var select = new SQLiteCommand(query, connection);
+        using var select = new SQLiteCommand("SELECT * FROM Resumes", connection);
         using var row = select.ExecuteReader();
-
         if (row.HasRows)
         {
             while (row.Read())
             {
-                Resume currResume = new Resume();
-                currResume.Id = row.GetInt32(0);
-                currResume.Name = row.GetString(1);
-                currResume.Address = row.GetString(2);
-                currResume.Email = row.GetString(3);
-                currResume.PhoneNumber = row.GetString(4);
-                currResume.Skills = row.GetString(5).Split('|').ToList();
-                currResume.Projects = row.GetString(6).Split('|').ToList();
-                currResume.Awards = row.GetString(7).Split('|').ToList();
-                currResume.Experiences = row.GetString(8).Split('|').ToList();
-                resumes.Add(currResume);
+                resumes.Add(new Resume
+                {
+                    Id = row.GetInt32(0),
+                    Name = row.IsDBNull(1) ? null : row.GetString(1),
+                    Address = row.IsDBNull(2) ? null : row.GetString(2),
+                    Email = row.IsDBNull(3) ? null : row.GetString(3),
+                    PhoneNumber = row.IsDBNull(4) ? null : row.GetString(4),
+                    Skills = row.IsDBNull(5) ? new() : row.GetString(5).Split('|').ToList(),
+                    Projects = row.IsDBNull(6) ? new() : row.GetString(6).Split('|').ToList(),
+                    Awards = row.IsDBNull(7) ? new() : row.GetString(7).Split('|').ToList(),
+                    Experiences = row.IsDBNull(8) ? new() : row.GetString(8).Split('|').ToList(),
+                    IsDefault = row.GetInt32(9) == 1
+                });
             }
         }
-
         connection.Close();
-
         return resumes;
     }
 
-    public Resume GetResumeByID(int resumeID)
+    public Resume? GetResumeByID(int resumeID)
     {
-        string query = $"""
-            SELECT *
-            FROM Resumes
-            WHERE ResumeID = {resumeID}
-            """;
-
-        Resume result = new Resume();
-
         connection.Open();
-        using var select = new SQLiteCommand(query, connection);
+        using var select = new SQLiteCommand($"SELECT * FROM Resumes WHERE ResumeID = {resumeID}", connection);
         using var row = select.ExecuteReader();
-
-        while (row.Read())
+        Resume? result = null;
+        if (row.Read())
         {
-            result.Id = row.GetInt32(0);
-            result.Name = row.GetString(1);
-            result.Address = row.GetString(2);
-            result.Email = row.GetString(3);
-            result.PhoneNumber = row.GetString(4);
-            result.Skills = row.GetString(5).Split('|').ToList();
-            result.Projects = row.GetString(6).Split('|').ToList();
-            result.Awards = row.GetString(7).Split('|').ToList();
-            result.Experiences = row.GetString(8).Split('|').ToList();
+            result = new Resume
+            {
+                Id = row.GetInt32(0),
+                Name = row.IsDBNull(1) ? null : row.GetString(1),
+                Address = row.IsDBNull(2) ? null : row.GetString(2),
+                Email = row.IsDBNull(3) ? null : row.GetString(3),
+                PhoneNumber = row.IsDBNull(4) ? null : row.GetString(4),
+                Skills = row.IsDBNull(5) ? new() : row.GetString(5).Split('|').ToList(),
+                Projects = row.IsDBNull(6) ? new() : row.GetString(6).Split('|').ToList(),
+                Awards = row.IsDBNull(7) ? new() : row.GetString(7).Split('|').ToList(),
+                Experiences = row.IsDBNull(8) ? new() : row.GetString(8).Split('|').ToList(),
+                IsDefault = row.GetInt32(9) == 1
+            };
         }
-
         connection.Close();
+        return result;
+    }
 
+    public int InsertUpdateResume(Resume resume)
+    {
+        connection.Open();
+        if (resume.Id == null)
+        {
+            string query = """
+                INSERT INTO Resumes (Name, Address, Email, PhoneNumber, Skills, Projects, Awards, Experiences, IsDefault)
+                VALUES (@Name, @Address, @Email, @PhoneNumber, @Skills, @Projects, @Awards, @Experiences, @IsDefault)
+                """;
+            using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@Name", resume.Name ?? "");
+            command.Parameters.AddWithValue("@Address", resume.Address ?? "");
+            command.Parameters.AddWithValue("@Email", resume.Email ?? "");
+            command.Parameters.AddWithValue("@PhoneNumber", resume.PhoneNumber ?? "");
+            command.Parameters.AddWithValue("@Skills", string.Join("|", resume.Skills ?? new()));
+            command.Parameters.AddWithValue("@Projects", string.Join("|", resume.Projects ?? new()));
+            command.Parameters.AddWithValue("@Awards", string.Join("|", resume.Awards ?? new()));
+            command.Parameters.AddWithValue("@Experiences", string.Join("|", resume.Experiences ?? new()));
+            command.Parameters.AddWithValue("@IsDefault", resume.IsDefault ? 1 : 0);
+            command.ExecuteNonQuery();
+            using var idCommand = new SQLiteCommand("SELECT last_insert_rowid()", connection);
+            int newId = Convert.ToInt32(idCommand.ExecuteScalar());
+            connection.Close();
+            return newId;
+        }
+        else
+        {
+            string query = """
+                UPDATE Resumes SET
+                    Name        = @Name,
+                    Address     = @Address,
+                    Email       = @Email,
+                    PhoneNumber = @PhoneNumber,
+                    Skills      = @Skills,
+                    Projects    = @Projects,
+                    Awards      = @Awards,
+                    Experiences = @Experiences,
+                    IsDefault   = @IsDefault
+                WHERE ResumeID = @ResumeID
+                """;
+            using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@Name", resume.Name ?? "");
+            command.Parameters.AddWithValue("@Address", resume.Address ?? "");
+            command.Parameters.AddWithValue("@Email", resume.Email ?? "");
+            command.Parameters.AddWithValue("@PhoneNumber", resume.PhoneNumber ?? "");
+            command.Parameters.AddWithValue("@Skills", string.Join("|", resume.Skills ?? new()));
+            command.Parameters.AddWithValue("@Projects", string.Join("|", resume.Projects ?? new()));
+            command.Parameters.AddWithValue("@Awards", string.Join("|", resume.Awards ?? new()));
+            command.Parameters.AddWithValue("@Experiences", string.Join("|", resume.Experiences ?? new()));
+            command.Parameters.AddWithValue("@IsDefault", resume.IsDefault ? 1 : 0);
+            command.Parameters.AddWithValue("@ResumeID", resume.Id);
+            int rowsChanged = command.ExecuteNonQuery();
+            connection.Close();
+            return rowsChanged;
+        }
+    }
+
+    public void SetDefaultResume(int resumeID)
+    {
+        connection.Open();
+        using var clearCommand = new SQLiteCommand("UPDATE Resumes SET IsDefault = 0", connection);
+        clearCommand.ExecuteNonQuery();
+        using var setCommand = new SQLiteCommand("UPDATE Resumes SET IsDefault = 1 WHERE ResumeID = @ResumeID", connection);
+        setCommand.Parameters.AddWithValue("@ResumeID", resumeID);
+        setCommand.ExecuteNonQuery();
+        connection.Close();
+    }
+
+    public Resume? GetDefaultResume()
+    {
+        connection.Open();
+        using var select = new SQLiteCommand("SELECT * FROM Resumes WHERE IsDefault = 1 LIMIT 1", connection);
+        using var row = select.ExecuteReader();
+        Resume? result = null;
+        if (row.Read())
+        {
+            result = new Resume
+            {
+                Id = row.GetInt32(0),
+                Name = row.IsDBNull(1) ? null : row.GetString(1),
+                Address = row.IsDBNull(2) ? null : row.GetString(2),
+                Email = row.IsDBNull(3) ? null : row.GetString(3),
+                PhoneNumber = row.IsDBNull(4) ? null : row.GetString(4),
+                Skills = row.IsDBNull(5) ? new() : row.GetString(5).Split('|').ToList(),
+                Projects = row.IsDBNull(6) ? new() : row.GetString(6).Split('|').ToList(),
+                Awards = row.IsDBNull(7) ? new() : row.GetString(7).Split('|').ToList(),
+                Experiences = row.IsDBNull(8) ? new() : row.GetString(8).Split('|').ToList(),
+                IsDefault = true
+            };
+        }
+        connection.Close();
         return result;
     }
 
@@ -363,21 +444,13 @@ public class Database
         }
     }
 
+
     public int DeleteResumeByID(int resumeID)
     {
-        string query = $"""
-            DELETE 
-            FROM Resumes 
-            WHERE ResumeID = {resumeID}
-            """;
-
         connection.Open();
-
-        using var command = new SQLiteCommand(query, connection);
+        using var command = new SQLiteCommand($"DELETE FROM Resumes WHERE ResumeID = {resumeID}", connection);
         int rowsDeleted = command.ExecuteNonQuery();
-
         connection.Close();
-
         return rowsDeleted;
     }
 
