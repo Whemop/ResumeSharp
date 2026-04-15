@@ -168,7 +168,7 @@
         else
         {
             @* Each resume is shown as an accordion item. The default resume is highlighted. *@
-            <RadzenPanelMenu>
+            <RadzenPanelMenu Multiple="false">
                 @foreach (var resume in resumes)
                 {
                     @* Accordion header — shows name, default badge, and action buttons *@
