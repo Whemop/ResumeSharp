@@ -1,27 +1,20 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
-
-  <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <PublishAot>true</PublishAot>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Remove="Database\Tools\**" />
-    <Content Remove="Database\Tools\**" />
-    <EmbeddedResource Remove="Database\Tools\**" />
-    <None Remove="Database\Tools\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="System.Data.SQLite" Version="2.0.3" />
-    <PackageReference Include="SourceGear.sqlite3" Version="3.50.4.5" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\ResumeSharp.Shared\ResumeSharp.Shared.csproj" />
-  </ItemGroup>
-
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Remove="Database\Tools\**" />
+		<Content Remove="Database\Tools\**" />
+		<EmbeddedResource Remove="Database\Tools\**" />
+		<None Remove="Database\Tools\**" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="System.Data.SQLite" Version="2.0.3" />
+		<PackageReference Include="SourceGear.sqlite3" Version="3.50.4.5" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\ResumeSharp.Shared\ResumeSharp.Shared.csproj" />
+	</ItemGroup>
 </Project>

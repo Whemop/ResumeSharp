@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ResumeSharp.Data\ResumeSharp.Data.csproj" />
     <ProjectReference Include="..\ResumeSharp.Shared\ResumeSharp.Shared.csproj" />
   </ItemGroup>
 

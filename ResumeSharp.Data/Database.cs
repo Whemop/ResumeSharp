@@ -9,15 +9,20 @@ public class Database
     #pragma warning restore IDE0044 // Undo Ignore ^
     SQLiteConnection connection;
 
-    public Database() 
+    public Database()
     {
-        connectionString = $"Data Source=.\\Database\\{dbName}.db;Version=3;";
+        string dbDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Database");
+        connectionString = $"Data Source={Path.Combine(dbDir, dbName)}.db;Version=3;";
+        Console.WriteLine($"Database path: {Path.Combine(dbDir, dbName)}.db");
         connection = new SQLiteConnection(connectionString);
     }
+
     public Database(string databaseName)
     {
         dbName = databaseName;
-        connectionString = $"Data Source=.\\Database\\{dbName}.db;Version=3;";
+        string dbDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Database");
+        connectionString = $"Data Source={Path.Combine(dbDir, dbName)}.db;Version=3;";
+        Console.WriteLine($"Database path: {Path.Combine(dbDir, dbName)}.db");
         connection = new SQLiteConnection(connectionString);
     }
 
@@ -28,21 +33,22 @@ public class Database
             connection.Open();
 
             string createResumes = $"""
-                CREATE TABLE "Resumes" (
-                	"ResumeID"	INTEGER NOT NULL UNIQUE,
-                	"Name"	TEXT NOT NULL,
-                	"Address"	TEXT NOT NULL,
-                	"Email"	TEXT NOT NULL,
-                	"PhoneNumber"	TEXT NOT NULL,
-                	"Skills"	TEXT NOT NULL,
-                	"Projects"	TEXT,
-                	"Awards"	TEXT,
-                	"Experiences"	TEXT,
-                	PRIMARY KEY("ResumeID" AUTOINCREMENT)
+                CREATE TABLE IF NOT EXISTS "Jobs" (
+                    "ResumeID"          INTEGER NOT NULL UNIQUE,
+                    "Title"          TEXT,
+                    "Company"        TEXT,
+                    "Location"       TEXT,
+                    "Description"    TEXT,
+                    "Link"           TEXT,
+                    "PostedDate"     TEXT,
+                    "EmploymentType" TEXT,
+                    "Salary"         TEXT,
+                    "Source"         TEXT,
+                    PRIMARY KEY("JobID" AUTOINCREMENT)
                 )
                 """;
             string createJobs = $"""
-                CREATE TABLE "Jobs" (
+                CREATE TABLE IF NOT EXISTS "Jobs" (
                 	"JobID"	INTEGER NOT NULL UNIQUE,
                 	"Title"	TEXT NOT NULL,
                 	"Company"	TEXT NOT NULL,
@@ -57,15 +63,15 @@ public class Database
                 )
                 """;
             string createApplications = $"""
-                CREATE TABLE "Applications" (
-                	"ApplicationID"	INTEGER NOT NULL UNIQUE,
-                	"ResumeID"	INTEGER NOT NULL,
-                	"Date"	TEXT NOT NULL,
-                	"Status"	INTEGER NOT NULL,
-                	"Job"	INTEGER NOT NULL,
-                	PRIMARY KEY("ApplicationID" AUTOINCREMENT),
-                	FOREIGN KEY("Job") REFERENCES "Jobs"("JobID"),
-                	FOREIGN KEY("ResumeID") REFERENCES "Resumes"("ResumeID")
+                CREATE TABLE IF NOT EXISTS "Applications" (
+                    "ApplicationID" INTEGER NOT NULL UNIQUE,
+                    "ResumeID"      INTEGER,
+                    "Date"          TEXT NOT NULL,
+                    "Status"        TEXT NOT NULL DEFAULT 'Saved',
+                    "Notes"         TEXT,
+                    "Job"           INTEGER NOT NULL,
+                    PRIMARY KEY("ApplicationID" AUTOINCREMENT),
+                    FOREIGN KEY("Job") REFERENCES "Jobs"("JobID")
                 )
                 """;
 
@@ -83,6 +89,7 @@ public class Database
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"Database error: {ex.Message}");
             return false;
         }
     }
@@ -122,39 +129,105 @@ public class Database
 
     public int InsertUpdateJob(Job job)
     {
-        string query = "";
+        connection.Open();
+
         if (job.Id == null)
         {
-            query = $"""
-                INSERT INTO Jobs (Title, Company, Location, Description, Link, PostedDate, EmploymentType, Salary, Source)
-                VALUES ('{job.Title}','{job.Company}','{job.Location}','{job.Description}','{job.Url}','{job.DatePosted}','{job.EmploymentType}','{job.Salary}','{job.Source}')
-                """;
+            string query = """
+            INSERT INTO Jobs (Title, Company, Location, Description, Link, PostedDate, EmploymentType, Salary, Source)
+            VALUES (@Title, @Company, @Location, @Description, @Link, @PostedDate, @EmploymentType, @Salary, @Source)
+            """;
+
+            using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@Title", job.Title ?? "");
+            command.Parameters.AddWithValue("@Company", job.Company ?? "");
+            command.Parameters.AddWithValue("@Location", job.Location ?? "");
+            command.Parameters.AddWithValue("@Description", job.Description ?? "");
+            command.Parameters.AddWithValue("@Link", job.Url ?? "");
+            command.Parameters.AddWithValue("@PostedDate", job.DatePosted ?? "");
+            command.Parameters.AddWithValue("@EmploymentType", job.EmploymentType ?? "");
+            command.Parameters.AddWithValue("@Salary", job.Salary ?? "");
+            command.Parameters.AddWithValue("@Source", job.Source ?? "");
+            command.ExecuteNonQuery();
+
+            using var idCommand = new SQLiteCommand("SELECT last_insert_rowid()", connection);
+            int newId = Convert.ToInt32(idCommand.ExecuteScalar());
+            connection.Close();
+            return newId;
         }
         else
         {
-            query = $"""
-                UPDATE Jobs
-                SET
-                	Title = '{job.Title}',
-                	Company = '{job.Company}',
-                	Location = '{job.Location}',
-                	Description = '{job.Description}',
-                	Link = '{job.Url}',
-                	PostedDate = '{job.DatePosted}',
-                	EmploymentType = '{job.EmploymentType}',
-                	Salary = '{job.Salary}',
-                	Source = '{job.Source}'
-                WHERE JobID = {job.Id}
-                """;
+            string query = """
+            UPDATE Jobs
+            SET
+                Title          = @Title,
+                Company        = @Company,
+                Location       = @Location,
+                Description    = @Description,
+                Link           = @Link,
+                PostedDate     = @PostedDate,
+                EmploymentType = @EmploymentType,
+                Salary         = @Salary,
+                Source         = @Source
+            WHERE JobID = @JobID
+            """;
+
+            using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@Title", job.Title ?? "");
+            command.Parameters.AddWithValue("@Company", job.Company ?? "");
+            command.Parameters.AddWithValue("@Location", job.Location ?? "");
+            command.Parameters.AddWithValue("@Description", job.Description ?? "");
+            command.Parameters.AddWithValue("@Link", job.Url ?? "");
+            command.Parameters.AddWithValue("@PostedDate", job.DatePosted ?? "");
+            command.Parameters.AddWithValue("@EmploymentType", job.EmploymentType ?? "");
+            command.Parameters.AddWithValue("@Salary", job.Salary ?? "");
+            command.Parameters.AddWithValue("@Source", job.Source ?? "");
+            command.Parameters.AddWithValue("@JobID", job.Id);
+            int rowsChanged = command.ExecuteNonQuery();
+            connection.Close();
+            return rowsChanged;
         }
+    }
+
+    public List<Job> GetAllJobs()
+    {
+        string query = "SELECT * FROM Jobs";
+        List<Job> jobs = new List<Job>();
 
         connection.Open();
-        using var command = new SQLiteCommand(query, connection);
+        using var select = new SQLiteCommand(query, connection);
+        using var row = select.ExecuteReader();
 
-        int rowsChanged = command.ExecuteNonQuery();
+        if (row.HasRows)
+        {
+            while (row.Read())
+            {
+                Job job = new Job();
+                job.Id = row.GetInt32(0);
+                job.Title = row.IsDBNull(1) ? null : row.GetString(1);
+                job.Company = row.IsDBNull(2) ? null : row.GetString(2);
+                job.Location = row.IsDBNull(3) ? null : row.GetString(3);
+                job.Description = row.IsDBNull(4) ? null : row.GetString(4);
+                job.Url = row.IsDBNull(5) ? null : row.GetString(5);
+                job.DatePosted = row.IsDBNull(6) ? null : row.GetString(6);
+                job.EmploymentType = row.IsDBNull(7) ? null : row.GetString(7);
+                job.Salary = row.IsDBNull(8) ? null : row.GetString(8);
+                job.Source = row.IsDBNull(9) ? null : row.GetString(9);
+                jobs.Add(job);
+            }
+        }
 
         connection.Close();
-        return rowsChanged;
+        return jobs;
+    }
+
+    public int GetLastInsertedID()
+    {
+        connection.Open();
+        using var command = new SQLiteCommand("SELECT last_insert_rowid()", connection);
+        int id = Convert.ToInt32(command.ExecuteScalar());
+        connection.Close();
+        return id;
     }
 
     public int DeleteJobByID(int jobID)
@@ -243,42 +316,51 @@ public class Database
         return result;
     }
 
-    public int InsertUpdateResume(Resume resume)
+    public int InsertUpdateApplication(Application application)
     {
-        string query = "";
-        if (resume.Id == null)
+        connection.Open();
+
+        if (application.Id == null)
         {
-            query = $"""
-                INSERT INTO Resumes (Name, Address, Email, PhoneNumber, Skills, Projects, Awards, Experiences)
-                VALUES ('{resume.Name}','{resume.Address}','{resume.Email}','{resume.PhoneNumber}',
-                        '{string.Join("|", resume.Skills)}','{string.Join("|", resume.Projects)}',
-                        '{string.Join("|", resume.Awards)}','{string.Join("|", resume.Experiences)}')
-                """;
+            string query = """
+            INSERT INTO Applications (ResumeID, Date, Status, Notes, Job)
+            VALUES (@ResumeID, @Date, @Status, @Notes, @JobID)
+            """;
+
+            using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@ResumeID", application.Resume?.Id ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@Date", application.Date ?? "");
+            command.Parameters.AddWithValue("@Status", application.Status ?? "Saved");
+            command.Parameters.AddWithValue("@Notes", application.Notes ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@JobID", application.Job.Id);
+            int rowsChanged = command.ExecuteNonQuery();
+            connection.Close();
+            return rowsChanged;
         }
         else
         {
-            query = $"""
-                UPDATE Resumes
-                SET
-                	Name = '{resume.Name}',
-                    Address = '{resume.Address}',
-                    Email = '{resume.Email}',
-                    PhoneNumber = '{resume.PhoneNumber}',
-                    Skills = '{string.Join("|", resume.Skills)}',
-                    Projects = '{string.Join("|", resume.Projects)}',
-                    Awards = '{string.Join("|", resume.Awards)}',
-                    Experiences '{string.Join("|", resume.Experiences)}'
-                WHERE ResumeID = {resume.Id}
-                """;
+            string query = """
+            UPDATE Applications
+            SET
+                ResumeID = @ResumeID,
+                Date     = @Date,
+                Status   = @Status,
+                Notes    = @Notes,
+                Job      = @JobID
+            WHERE ApplicationID = @ApplicationID
+            """;
+
+            using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@ResumeID", application.Resume?.Id ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@Date", application.Date ?? "");
+            command.Parameters.AddWithValue("@Status", application.Status ?? "Saved");
+            command.Parameters.AddWithValue("@Notes", application.Notes ?? (object)DBNull.Value);
+            command.Parameters.AddWithValue("@JobID", application.Job.Id);
+            command.Parameters.AddWithValue("@ApplicationID", application.Id);
+            int rowsChanged = command.ExecuteNonQuery();
+            connection.Close();
+            return rowsChanged;
         }
-
-        connection.Open();
-        using var command = new SQLiteCommand(query, connection);
-
-        int rowsChanged = command.ExecuteNonQuery();
-
-        connection.Close();
-        return rowsChanged;
     }
 
     public int DeleteResumeByID(int resumeID)
@@ -301,10 +383,16 @@ public class Database
 
     public List<Application> GetApplications()
     {
-        string query = $"""
-            SELECT *
-            FROM Applications
-            """;
+        // Use a JOIN to get all data in one query, avoiding nested connection calls
+        string query = """
+        SELECT 
+            a.ApplicationID, a.Date, a.Status, a.Notes,
+            j.JobID, j.Title, j.Company, j.Location, j.Description,
+            j.Link, j.PostedDate, j.EmploymentType, j.Salary, j.Source,
+            a.ResumeID
+        FROM Applications a
+        JOIN Jobs j ON a.Job = j.JobID
+        """;
 
         List<Application> applications = new List<Application>();
 
@@ -316,18 +404,34 @@ public class Database
         {
             while (row.Read())
             {
-                Application currApplication = new Application();
-                currApplication.Id = row.GetInt32(0);
-                currApplication.Resume = GetResumeByID(row.GetInt32(1));
-                currApplication.Date = row.GetString(2);
-                currApplication.Status = row.GetInt32(3);
-                currApplication.Job = GetJobByID(row.GetInt32(4));
-                applications.Add(currApplication);
+                Application app = new Application();
+                app.Id = row.GetInt32(0);
+                app.Date = row.GetString(1);
+                app.Status = row.GetString(2);
+                app.Notes = row.IsDBNull(3) ? null : row.GetString(3);
+
+                app.Job = new Job
+                {
+                    Id = row.GetInt32(4),
+                    Title = row.IsDBNull(5) ? null : row.GetString(5),
+                    Company = row.IsDBNull(6) ? null : row.GetString(6),
+                    Location = row.IsDBNull(7) ? null : row.GetString(7),
+                    Description = row.IsDBNull(8) ? null : row.GetString(8),
+                    Url = row.IsDBNull(9) ? null : row.GetString(9),
+                    DatePosted = row.IsDBNull(10) ? null : row.GetString(10),
+                    EmploymentType = row.IsDBNull(11) ? null : row.GetString(11),
+                    Salary = row.IsDBNull(12) ? null : row.GetString(12),
+                    Source = row.IsDBNull(13) ? null : row.GetString(13)
+                };
+
+                // Resume is set minimally — just the ID to avoid nested queries
+                app.Resume = new Resume { Id = row.GetInt32(14) };
+
+                applications.Add(app);
             }
         }
 
         connection.Close();
-
         return applications;
     }
 
@@ -352,46 +456,15 @@ public class Database
                 result.Id = row.GetInt32(0);
                 result.Resume = GetResumeByID(row.GetInt32(1));
                 result.Date = row.GetString(2);
-                result.Status = row.GetInt32(3);
-                result.Job = GetJobByID(row.GetInt32(4));
+                result.Status = row.GetString(3);
+                result.Notes = row.IsDBNull(4) ? null : row.GetString(4);
+                result.Job = GetJobByID(row.GetInt32(5));
             }
         }
 
         connection.Close();
 
         return result;
-    }
-
-    public int InsertUpdateApplication(Application application)
-    {
-        string query = "";
-        if (application.Id == null)
-        {
-            query = $"""
-                INSERT INTO Applications (ResumeID, Date, Status, Job)
-                VALUES ('{application.Resume.Id}','{application.Date}','{application.Status}','{application.Job.Id}')
-                """;
-        }
-        else
-        {
-            query = $"""
-                UPDATE Applications
-                SET
-                	ResumeID = '{application.Resume.Id}',
-                    Date = '{application.Date}',
-                    Status = '{application.Status}',
-                    Job = '{application.Job.Id}',
-                WHERE ResumeID = {application.Id}
-                """;
-        }
-
-        connection.Open();
-        using var command = new SQLiteCommand(query, connection);
-
-        int rowsChanged = command.ExecuteNonQuery();
-
-        connection.Close();
-        return rowsChanged;
     }
 
     public int DeleteApplicationByID(int applicationID)

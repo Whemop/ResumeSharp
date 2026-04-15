@@ -20,8 +20,9 @@ builder.Services.AddHttpClient("LogicApi", client =>
 
 builder.Services.AddScoped<JobSearchClientService>();
 builder.Services.AddScoped<ResumeParserClientService>();
-
+builder.Services.AddScoped<TrackingClientService>();
 builder.Services.AddSingleton<ResumeSessionService>();
+builder.Services.AddSingleton<SearchSessionService>();
 
 // Init Radzen Services
 builder.Services.AddRadzenComponents();

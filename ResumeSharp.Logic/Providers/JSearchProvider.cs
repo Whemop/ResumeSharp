@@ -113,7 +113,7 @@ namespace ResumeSharp.Logic.Providers
         // Transforms a JSearch-specific result into the shared Job model
         private Job MapToJob(JSearchResult result) => new Job
         {
-            Id = result.JobId,
+            Id = null,
             Title = result.JobTitle,
             Company = result.EmployerName ?? "Unknown",
             Location = $"{result.JobCity}, {result.JobState}",

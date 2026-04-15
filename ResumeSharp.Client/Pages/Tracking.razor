@@ -1,33 +1,28 @@
 ﻿@* ============================================================
    Tracking.razor — Route: /tracking
    
-   !! TEMPORARY IMPLEMENTATION — DB INTEGRATION REQUIRED !!
-   
    Purpose:
-   Displays jobs the user has chosen to track, allowing them
-   to update application status, edit job details, add notes,
-   and remove jobs from their tracker.
+   Displays all tracked job applications loaded from the DB.
+   Allows users to update application status, edit job details,
+   add notes, and remove tracked jobs. All changes persist to
+   the DB via the Logic API.
    
-   Current State:
-   This page is a UI prototype only. The tracked jobs list is
-   hardcoded with placeholder data and nothing persists between
-   sessions. All DB calls are stubbed out with comments.
+   Services Used:
+   - TrackingClientService: Handles all DB communication via
+     the Logic API tracking endpoints
+   - DialogService: Used for delete confirmation dialogs
    
-   TODO (DB Integration — this is the primary work remaining):
-   - OnInitializedAsync: Replace the hardcoded trackedJobs list
-     with a DB query to load the user's tracked jobs
-   - OnRowUpdate: Save edited job fields to the DB when the user
-     clicks the save checkmark after inline editing
-   - RemoveJob: Delete the job record from the DB in addition to
-     removing it from the local list
-   - TrackJob (in Search.razor): When implemented, it should add
-     a job to the DB and trigger this page to refresh
-   - TrackedJob class: This model will likely be moved to
-     ResumeSharp.Shared.Models once DB integration begins so it
-     can be shared between the client and the API
+   TODO:
+   - Wire up ResumeID properly once user sessions are implemented.
+     Currently all tracked jobs use ResumeID = 1 as a placeholder.
    ============================================================ *@
 
 @page "/tracking"
+@using ResumeSharp.Shared.Models
+@using ResumeSharp.Client.Services
+@inject TrackingClientService TrackingService
+@inject SearchSessionService SearchSession
+@inject DialogService DialogService
 
 <PageTitle>Track Jobs</PageTitle>
 
@@ -36,7 +31,16 @@
     <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Track status of job applications and their corresponding resume used.</RadzenText>
 </div>
 
-@if (!trackedJobs.Any())
+@if (isLoading)
+{
+    <RadzenCard>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+            <RadzenProgressBarCircular ShowValue="false" Size="ProgressBarCircularSize.Small" />
+            <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Loading tracked jobs...</RadzenText>
+        </RadzenStack>
+    </RadzenCard>
+}
+else if (!trackedApplications.Any())
 {
     <RadzenCard>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
@@ -48,74 +52,81 @@
 else
 {
     <div class="rz-mb-4">
-        <RadzenText TextStyle="TextStyle.Body1">Tracking <strong>@trackedJobs.Count</strong> job@(trackedJobs.Count == 1 ? "" : "s")</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body1">Tracking <strong>@trackedApplications.Count</strong> job@(trackedApplications.Count == 1 ? "" : "s")</RadzenText>
     </div>
 
-    <RadzenDataGrid @ref="grid" Data="@trackedJobs" TItem="TrackedJob" AllowPaging="true" PageSize="10"
-                    AllowSorting="true" EditMode="DataGridEditMode.Single" RowUpdate="@OnRowUpdate" Style="width: 100%;">
+    <RadzenDataGrid @ref="grid" Data="@trackedApplications" TItem="Application"
+                    AllowPaging="true" PageSize="10" AllowSorting="true"
+                    EditMode="DataGridEditMode.Single" RowUpdate="@OnRowUpdate" Style="width: 100%;">
         <Columns>
-            <RadzenDataGridColumn TItem="TrackedJob" Property="Title" Title="Title" Width="180px">
-                <EditTemplate Context="job">
-                    <RadzenTextBox @bind-Value="job.Title" Style="width: 100%;" />
+            <RadzenDataGridColumn TItem="Application" Title="Title" Width="180px">
+                <Template Context="app">@app.Job?.Title</Template>
+                <EditTemplate Context="app">
+                    <RadzenTextBox @bind-Value="app.Job.Title" Style="width: 100%;" />
                 </EditTemplate>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Property="Company" Title="Company" Width="140px">
-                <EditTemplate Context="job">
-                    <RadzenTextBox @bind-Value="job.Company" Style="width: 100%;" />
+            <RadzenDataGridColumn TItem="Application" Title="Company" Width="140px">
+                <Template Context="app">@app.Job?.Company</Template>
+                <EditTemplate Context="app">
+                    <RadzenTextBox @bind-Value="app.Job.Company" Style="width: 100%;" />
                 </EditTemplate>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Property="Location" Title="Location" Width="130px">
-                <EditTemplate Context="job">
-                    <RadzenTextBox @bind-Value="job.Location" Style="width: 100%;" />
+            <RadzenDataGridColumn TItem="Application" Title="Location" Width="130px">
+                <Template Context="app">@app.Job?.Location</Template>
+                <EditTemplate Context="app">
+                    <RadzenTextBox @bind-Value="app.Job.Location" Style="width: 100%;" />
                 </EditTemplate>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Property="Salary" Title="Salary" Width="130px">
-                <EditTemplate Context="job">
-                    <RadzenTextBox @bind-Value="job.Salary" Style="width: 100%;" />
+            <RadzenDataGridColumn TItem="Application" Title="Salary" Width="130px">
+                <Template Context="app">@app.Job?.Salary</Template>
+                <EditTemplate Context="app">
+                    <RadzenTextBox @bind-Value="app.Job.Salary" Style="width: 100%;" />
                 </EditTemplate>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Property="Status" Title="Status" Width="150px">
-                <Template Context="job">
-                    <RadzenBadge Text="@job.Status" BadgeStyle="@GetStatusBadgeStyle(job.Status)" />
+            @* Status shows as a color-coded badge, edits as a dropdown *@
+            <RadzenDataGridColumn TItem="Application" Property="Status" Title="Status" Width="150px">
+                <Template Context="app">
+                    <RadzenBadge Text="@app.Status" BadgeStyle="@GetStatusBadgeStyle(app.Status)" />
                 </Template>
-                <EditTemplate Context="job">
-                    <RadzenDropDown @bind-Value="job.Status" Data="@statusOptions" Style="width: 100%;" />
+                <EditTemplate Context="app">
+                    <RadzenDropDown @bind-Value="app.Status" Data="@statusOptions" Style="width: 100%;" />
                 </EditTemplate>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Property="DateAdded" Title="Date Added" Width="120px" FormatString="{0:MM/dd/yyyy}">
-            </RadzenDataGridColumn>
+            @* Date is read-only — set when the job was first tracked *@
+            <RadzenDataGridColumn TItem="Application" Property="Date" Title="Date Added" Width="120px" />
 
-            <RadzenDataGridColumn TItem="TrackedJob" Property="Notes" Title="Notes" Width="160px">
-                <EditTemplate Context="job">
-                    <RadzenTextBox @bind-Value="job.Notes" Style="width: 100%;" />
+            <RadzenDataGridColumn TItem="Application" Property="Notes" Title="Notes" Width="160px">
+                <EditTemplate Context="app">
+                    <RadzenTextBox @bind-Value="app.Notes" Style="width: 100%;" />
                 </EditTemplate>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Title="Link" Width="75px" Sortable="false">
-                <Template Context="job">
-                    @if (!string.IsNullOrEmpty(job.Url))
+            <RadzenDataGridColumn TItem="Application" Title="Link" Width="75px" Sortable="false">
+                <Template Context="app">
+                    @if (!string.IsNullOrEmpty(app.Job?.Url))
                     {
-                        <RadzenLink Text="View" Path="@job.Url" Target="_blank" />
+                        <RadzenLink Text="View" Path="@app.Job.Url" Target="_blank" />
                     }
                 </Template>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="TrackedJob" Title="Actions" Width="130px" Sortable="false">
-                <Template Context="job">
+            @* Actions column — edit/delete normally, save/cancel in edit mode *@
+            <RadzenDataGridColumn TItem="Application" Title="Actions" Width="130px" Sortable="false">
+                <Template Context="app">
                     <RadzenStack Orientation="Orientation.Horizontal" Gap="0.25rem">
-                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => EditRow(job))" />
-                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => RemoveJob(job))" />
+                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => EditRow(app))" />
+                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => ConfirmRemove(app))" />
                     </RadzenStack>
                 </Template>
-                <EditTemplate Context="job">
+                <EditTemplate Context="app">
                     <RadzenStack Orientation="Orientation.Horizontal" Gap="0.25rem">
-                        <RadzenButton Icon="check" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="@(() => SaveRow(job))" />
-                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => CancelEdit(job))" />
+                        <RadzenButton Icon="check" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="@(() => SaveRow(app))" />
+                        <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => CancelEdit(app))" />
                     </RadzenStack>
                 </EditTemplate>
             </RadzenDataGridColumn>
@@ -123,16 +134,16 @@ else
     </RadzenDataGrid>
 }
 
-@code {
-    private RadzenDataGrid<TrackedJob> grid;
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" class="rz-mt-4">@errorMessage</RadzenAlert>
+}
 
-    // !! TEMPORARY — Replace with DB query on page load !!
-    // TODO: Load tracked jobs from the DB instead of using this hardcoded list
-    private List<TrackedJob> trackedJobs = new()
-    {
-        new TrackedJob { Id = 1, Title = "Software Engineer", Company = "Google", Location = "New York, NY", Salary = "$150,000", Status = "Applied", DateAdded = DateTime.Now.AddDays(-5), Notes = "Referred by a friend", Url = "https://careers.google.com" },
-        new TrackedJob { Id = 2, Title = "Senior .NET Developer", Company = "Microsoft", Location = "Remote", Salary = "$180,000", Status = "Interviewing", DateAdded = DateTime.Now.AddDays(-2), Notes = "First round next Tuesday", Url = "https://careers.microsoft.com" }
-    };
+@code {
+    private RadzenDataGrid<Application> grid;
+    private List<Application> trackedApplications = new();
+    private bool isLoading = true;
+    private string? errorMessage = null;
 
     private List<string> statusOptions = new()
     {
@@ -145,7 +156,22 @@ else
         "Withdrawn"
     };
 
-    private BadgeStyle GetStatusBadgeStyle(string status) => status switch
+    // Load tracked applications from the DB when the page loads
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTrackedJobs();
+    }
+
+    private async Task LoadTrackedJobs()
+    {
+        isLoading = true;
+        errorMessage = null;
+        trackedApplications = await TrackingService.GetTrackedJobsAsync();
+        isLoading = false;
+    }
+
+    // Maps status strings to Radzen badge colors for visual distinction
+    private BadgeStyle GetStatusBadgeStyle(string? status) => status switch
     {
         "Saved" => BadgeStyle.Secondary,
         "Applied" => BadgeStyle.Info,
@@ -157,34 +183,49 @@ else
         _ => BadgeStyle.Secondary
     };
 
-    private void EditRow(TrackedJob job) => grid.EditRow(job);
-    private void SaveRow(TrackedJob job) => grid.UpdateRow(job);
-    private void CancelEdit(TrackedJob job) => grid.CancelEditRow(job);
-    // Fires when a row is saved after inline editing
-    // TODO: Save the updated job fields to the DB here
-    private void OnRowUpdate(TrackedJob job) { /* DB update will go here */ }
+    private void EditRow(Application app) => grid.EditRow(app);
+    private void CancelEdit(Application app) => grid.CancelEditRow(app);
+    private void SaveRow(Application app) => grid.UpdateRow(app);
 
-    // Removes a job from the local list
-    // TODO: Also delete the job record from the DB here
-    private void RemoveJob(TrackedJob job)
+    // Fires when the save checkmark is clicked — persists changes to the DB
+    private async Task OnRowUpdate(Application app)
     {
-        trackedJobs.Remove(job);
-        // DB delete will go here
+        errorMessage = null;
+        var success = await TrackingService.UpdateApplicationAsync(app);
+        if (!success)
+            errorMessage = "Failed to save changes. Please try again.";
     }
 
-    // !! TEMPORARY — Move to ResumeSharp.Shared.Models once DB integration begins !!
-    // This model represents a tracked job application.
-    // Once in Shared, it can be used by both the client and the Logic API.
-    public class TrackedJob
+    // Shows a confirmation dialog before deleting
+    private async Task ConfirmRemove(Application app)
     {
-        public int Id { get; set; }
-        public string Title { get; set; }
-        public string Company { get; set; }
-        public string Location { get; set; }
-        public string Salary { get; set; }
-        public string Status { get; set; } = "Saved";
-        public DateTime DateAdded { get; set; } = DateTime.Now;
-        public string Notes { get; set; }
-        public string Url { get; set; }
+        var confirmed = await DialogService.Confirm(
+            $"Are you sure you want to remove \"{app.Job?.Title}\" from your tracked jobs?",
+            "Remove Job",
+            new ConfirmOptions
+            {
+                OkButtonText = "Remove",
+                CancelButtonText = "Cancel"
+            });
+
+        if (confirmed == true)
+            await RemoveApplication(app);
+    }
+
+    // Removes the application from the DB and the local list
+    private async Task RemoveApplication(Application app)
+    {
+        if (app.Id == null) return;
+        errorMessage = null;
+        var success = await TrackingService.DeleteApplicationAsync(app.Id.Value);
+        if (success)
+        {
+            trackedApplications.Remove(app);
+            // Remove from session so the Track button becomes available again on the Search page
+            SearchSession.RemoveTrackedJob(app.Job?.Title ?? "", app.Job?.Company ?? "");
+            await grid.Reload();
+        }
+        else
+            errorMessage = "Failed to remove job. Please try again.";
     }
 }

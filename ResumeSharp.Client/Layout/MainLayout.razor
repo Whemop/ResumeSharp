@@ -44,23 +44,31 @@
             </RadzenColumn>
         </RadzenRow>
     </RadzenHeader>
+
     @* Left sidebar navigation menu *@
     <RadzenSidebar @bind-Expanded="@sidebarExpanded">
         <div style="padding: 1rem 0.5rem 0.5rem 0.5rem;">
             <RadzenText TextStyle="TextStyle.Overline" Style="padding-left: 1rem; opacity: 0.6;">Navigation</RadzenText>
         </div>
         <RadzenPanelMenu>
+            @* TODO: Add new pages here as they are developed.
+               Format: <RadzenPanelMenuItem Text="Display Name" Icon="material_icon" Path="/route" /> *@
             <RadzenPanelMenuItem Text="Home" Icon="home" Path="/" />
             <RadzenPanelMenuItem Text="Manage Resume(s)" Icon="upload" Path="/qualifications" />
             <RadzenPanelMenuItem Text="Search Jobs" Icon="search" Path="/search" />
             <RadzenPanelMenuItem Text="Track Jobs" Icon="trip" Path="/tracking" />
         </RadzenPanelMenu>
     </RadzenSidebar>
+
     <RadzenBody>
         <div class="rz-p-6">
             @Body
         </div>
     </RadzenBody>
+
+    @* Required for DialogService to render confirmation popups throughout the app *@
+    <RadzenDialog />
+
 </RadzenLayout>
 
 @code {
