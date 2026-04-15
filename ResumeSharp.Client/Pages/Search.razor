@@ -3,9 +3,8 @@
    
    Purpose:
    Allows users to search for jobs based on their skills and
-   qualifications. Skills can come from two sources:
-   1. Parsed from an uploaded resume via ResumeSessionService
-   2. Manually typed in one at a time
+   qualifications. Skills are loaded from the default resume in
+   the DB on page load, and can also be added manually.
    
    Both sources feed into the same keyword list sent to the
    job search API, which aggregates results from multiple
@@ -13,26 +12,20 @@
    
    Services Used:
    - JobSearchClientService: Calls the Logic API job search endpoint
-   - ResumeSessionService: Provides parsed skills from the uploaded resume
+   - ResumeClientService: Loads default resume skills from the DB
    - ResumeParserClientService: Used to poll parser readiness on load
    - TrackingClientService: Saves tracked jobs to the DB
    - SearchSessionService: Persists search state across page navigation
-   
-   TODO (DB Integration):
-   - ParsedSkills: Currently sourced from in-memory session service.
-     Once DB is ready, load the active resume's saved skills from
-     the DB instead via ResumeSessionService or a new DB service
    ============================================================ *@
 
 @page "/search"
 @using ResumeSharp.Shared.Models
 @using ResumeSharp.Client.Services
 @inject JobSearchClientService JobSearchService
-@inject ResumeSessionService SessionService
 @inject ResumeParserClientService ParserClientService
+@inject ResumeClientService ResumeService
 @inject TrackingClientService TrackingService
 @inject SearchSessionService SearchSession
-@implements IDisposable
 
 <PageTitle>Search Jobs</PageTitle>
 
@@ -54,18 +47,16 @@
     <RadzenRow Gap="1.5rem" AlignItems="AlignItems.Start">
         <RadzenColumn Size="12" SizeLG="6">
 
-            @* ---- PARSED SKILLS FROM RESUME ----
-                Only shown if the user has uploaded a resume and skills were extracted.
-                Clicking a chip adds it to the active search skills list.
-                Grayed-out chips are already in the search list. *@
-            @if (SessionService.ParsedSkills.Any())
+            @* ---- SKILLS FROM DEFAULT RESUME ----
+               Shown as clickable chips if a default resume exists in the DB.
+               Grayed-out chips are already in the active search list. *@
+            @if (resumeSkills.Any())
             {
                 <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">From Your Resume</RadzenText>
                 <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
-                    @foreach (var skill in SessionService.ParsedSkills)
+                    @foreach (var skill in resumeSkills)
                     {
                         bool alreadySelected = skills.Contains(skill, StringComparer.OrdinalIgnoreCase);
-                        @* Chip style changes based on whether the skill is already selected *@
                         <span @onclick="@(() => SelectParsedSkill(skill))"
                               style="display: inline-flex; align-items: center; gap: 4px; background-color: @(alreadySelected ? "var(--rz-base-300)" : "var(--rz-secondary)"); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem; cursor: @(alreadySelected ? "default" : "pointer"); opacity: @(alreadySelected ? "0.5" : "1"); transition: opacity 0.2s;">
                             @if (!alreadySelected)
@@ -79,19 +70,16 @@
                 <hr style="opacity: 0.2; margin-bottom: 1rem;" />
             }
 
-            @* ---- MANUAL SKILL INPUT ----
-                Label changes based on whether parsed skills are present.
-                Skills are added one at a time via Enter key or the + button.
-                Duplicates are ignored case-insensitively. *@
+            @* ---- MANUAL SKILL INPUT ---- *@
             <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">
-                @(SessionService.ParsedSkills.Any() ? "Add Additional Skills" : "Skills & Qualifications")
+                @(resumeSkills.Any() ? "Add Additional Skills" : "Skills & Qualifications")
             </RadzenText>
             <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
                 <RadzenTextBox @bind-Value="skillInput" Placeholder="e.g. C#, Project Management, AWS" Style="width: 100%;" @onkeydown="HandleKeyDown" />
                 <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary" Click="AddSkill" />
             </RadzenStack>
 
-            @* Active skills chip list — these are the skills that will be sent to the search API *@
+            @* Active skills chip list — sent to the search API *@
             <div style="min-height: 2.5rem; margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start;">
                 @foreach (var skill in skills)
                 {
@@ -111,7 +99,6 @@
         </RadzenColumn>
 
         <RadzenColumn Size="12" SizeLG="2">
-            @* Empty label used to vertically align the checkbox with the text boxes above *@
             <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">&nbsp;</RadzenText>
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="height: 34px;">
                 <RadzenCheckBox @bind-Value="remoteOnly" />
@@ -122,7 +109,6 @@
 
     <RadzenRow class="rz-mt-5">
         <RadzenColumn Size="12" SizeLG="3">
-            @* Disabled until the parser finishes initializing. IsBusy shows spinner while searching. *@
             <RadzenButton Text="Search Jobs" Icon="search" ButtonStyle="ButtonStyle.Primary"
                           Size="ButtonSize.Large" Click="RunSearch" IsBusy="isLoading"
                           Disabled="checkingParser" Style="width: 100%;" />
@@ -162,7 +148,6 @@
                     @{
                         bool alreadyTracked = SearchSession.TrackedJobKeys.Contains($"{job.Title}|{job.Company}");
                     }
-                    @* Button turns green and says Tracked once clicked, disabled to prevent duplicates *@
                     <RadzenButton Text="@(alreadyTracked ? "Tracked" : "Track")"
                                   Icon="trip"
                                   ButtonStyle="@(alreadyTracked ? ButtonStyle.Success : ButtonStyle.Secondary)"
@@ -182,17 +167,18 @@
     private bool isLoading = false;
     private string? errorMessage = null;
     private JobSearchResult? searchResult = null;
+
+    // Active skills sent to the search API
     private List<string> skills = new();
 
-    // Parser readiness state — Search button is disabled until parser is ready
+    // Skills loaded from the default resume — shown as clickable chips
+    private List<string> resumeSkills = new();
+
     private bool parserReady = false;
     private bool checkingParser = true;
 
-    // Restore search state from session on page load so results persist across navigation
     protected override async Task OnInitializedAsync()
     {
-        SessionService.OnSkillsChanged += StateHasChanged;
-
         // Restore previous search state if available
         if (SearchSession.LastSearchResult != null)
         {
@@ -200,6 +186,18 @@
             skills = new List<string>(SearchSession.LastSearchSkills);
             locationInput = SearchSession.LastSearchLocation;
             remoteOnly = SearchSession.LastSearchRemoteOnly;
+            // Also restore resume skills so the chips still show after navigation
+            resumeSkills = new List<string>(SearchSession.LastResumeSkills);
+        }
+        else
+        {
+            // No active search — load skills from the default resume in the DB
+            var defaultResume = await ResumeService.GetDefaultResumeAsync();
+            if (defaultResume?.Skills != null)
+            {
+                resumeSkills = new List<string>(defaultResume.Skills);
+                // skills starts empty — user clicks chips to add them, or types manually
+            }
         }
 
         while (!parserReady)
@@ -211,20 +209,15 @@
         checkingParser = false;
     }
 
-    // Unsubscribe when the page is destroyed to prevent memory leaks
-    public void Dispose()
-    {
-        SessionService.OnSkillsChanged -= StateHasChanged;
-    }
-
-    // Adds a parsed skill to the active search list when clicked
+    // Adds a resume skill chip to the active search list when clicked
     private void SelectParsedSkill(string skill)
     {
-        if (!skills.Contains(skill, StringComparer.OrdinalIgnoreCase))
+        if (skills.Contains(skill, StringComparer.OrdinalIgnoreCase))
+            skills.RemoveAll(s => s.Equals(skill, StringComparison.OrdinalIgnoreCase));
+        else
             skills.Add(skill);
     }
 
-    // Adds a manually typed skill to the active search list
     private void AddSkill()
     {
         var trimmed = skillInput.Trim();
@@ -235,13 +228,11 @@
 
     private void RemoveSkill(string skill) => skills.Remove(skill);
 
-    // Allows adding a skill by pressing Enter in the text box
     private void HandleKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Enter") AddSkill();
     }
 
-    // Saves the job to the DB, creates a tracking record, and marks the button as tracked
     private async Task TrackJob(Job job)
     {
         errorMessage = null;
@@ -252,7 +243,6 @@
             errorMessage = "Failed to track job. Please try again.";
     }
 
-    // Builds the search query, calls the API, and saves state to session for persistence
     private async Task RunSearch()
     {
         if (!skills.Any())
@@ -278,8 +268,8 @@
         if (searchResult == null)
             errorMessage = "Search failed. Please check that the API is running and try again.";
 
-        // Save search state to session so it persists if the user navigates away
-        SearchSession.SaveSearchState(searchResult, skills, locationInput, remoteOnly);
+        // Save state so it persists if the user navigates away
+        SearchSession.SaveSearchState(searchResult, skills, locationInput, remoteOnly, resumeSkills);
 
         isLoading = false;
     }
