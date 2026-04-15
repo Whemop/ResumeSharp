@@ -294,7 +294,7 @@ def parse_sections(text, headers):
     sections = {}
 
     # Add user info into sections
-    user_info = extract_user_info(clean_extracted_text)
+    user_info = extract_user_info(text)
     if user_info:
         sections["user"] = user_info
 

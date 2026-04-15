@@ -15,10 +15,10 @@
    - JobSearchClientService: Calls the Logic API job search endpoint
    - ResumeSessionService: Provides parsed skills from the uploaded resume
    - ResumeParserClientService: Used to poll parser readiness on load
+   - TrackingClientService: Saves tracked jobs to the DB
+   - SearchSessionService: Persists search state across page navigation
    
    TODO (DB Integration):
-   - TrackJob: When the Track button is clicked, save the job
-     to the DB and navigate/update the Tracking page
    - ParsedSkills: Currently sourced from in-memory session service.
      Once DB is ready, load the active resume's saved skills from
      the DB instead via ResumeSessionService or a new DB service
@@ -30,6 +30,8 @@
 @inject JobSearchClientService JobSearchService
 @inject ResumeSessionService SessionService
 @inject ResumeParserClientService ParserClientService
+@inject TrackingClientService TrackingService
+@inject SearchSessionService SearchSession
 @implements IDisposable
 
 <PageTitle>Search Jobs</PageTitle>
@@ -155,11 +157,18 @@
                     <RadzenLink Text="View" Path="@job.Url" Target="_blank" />
                 </Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="Job" Title="Track" Width="100px" Sortable="false">
+            <RadzenDataGridColumn TItem="Job" Title="Track" Width="110px" Sortable="false">
                 <Template Context="job">
-                    @* TODO: Implement TrackJob — save this job to the DB and add it to the tracking page *@
-                    <RadzenButton Text="Track" Icon="trip" ButtonStyle="ButtonStyle.Secondary"
-                                  Size="ButtonSize.Small" Click="@(() => TrackJob(job))" />
+                    @{
+                        bool alreadyTracked = SearchSession.TrackedJobKeys.Contains($"{job.Title}|{job.Company}");
+                    }
+                    @* Button turns green and says Tracked once clicked, disabled to prevent duplicates *@
+                    <RadzenButton Text="@(alreadyTracked ? "Tracked" : "Track")"
+                                  Icon="trip"
+                                  ButtonStyle="@(alreadyTracked ? ButtonStyle.Success : ButtonStyle.Secondary)"
+                                  Size="ButtonSize.Small"
+                                  Click="@(() => TrackJob(job))"
+                                  Disabled="alreadyTracked" />
                 </Template>
             </RadzenDataGridColumn>
         </Columns>
@@ -173,27 +182,31 @@
     private bool isLoading = false;
     private string? errorMessage = null;
     private JobSearchResult? searchResult = null;
-
-    // The active list of skills that will be sent to the search API
     private List<string> skills = new();
 
     // Parser readiness state — Search button is disabled until parser is ready
     private bool parserReady = false;
     private bool checkingParser = true;
 
-    // Poll the Logic API on page load until the Python parser reports ready.
-    // Only the Search button is disabled during this time — the rest of the page is accessible.
+    // Restore search state from session on page load so results persist across navigation
     protected override async Task OnInitializedAsync()
     {
-        // Subscribe to skill change events so the UI updates if skills change
-        // on another page while this page is mounted
         SessionService.OnSkillsChanged += StateHasChanged;
+
+        // Restore previous search state if available
+        if (SearchSession.LastSearchResult != null)
+        {
+            searchResult = SearchSession.LastSearchResult;
+            skills = new List<string>(SearchSession.LastSearchSkills);
+            locationInput = SearchSession.LastSearchLocation;
+            remoteOnly = SearchSession.LastSearchRemoteOnly;
+        }
 
         while (!parserReady)
         {
             parserReady = await ParserClientService.IsParserReadyAsync();
             if (!parserReady)
-                await Task.Delay(3000); // Check every 3 seconds
+                await Task.Delay(3000);
         }
         checkingParser = false;
     }
@@ -228,14 +241,18 @@
         if (e.Key == "Enter") AddSkill();
     }
 
-    // TODO: Implement DB call to save the job to the tracked jobs table
-    // Once saved, the job should appear on the Tracking page
-    private void TrackJob(Job job)
+    // Saves the job to the DB, creates a tracking record, and marks the button as tracked
+    private async Task TrackJob(Job job)
     {
-        // Placeholder — DB integration pending
+        errorMessage = null;
+        var applicationId = await TrackingService.TrackJobAsync(job);
+        if (applicationId >= 0)
+            SearchSession.AddTrackedJob(job.Title ?? "", job.Company ?? "");
+        else
+            errorMessage = "Failed to track job. Please try again.";
     }
 
-    // Builds the search query and calls the Logic API via JobSearchClientService
+    // Builds the search query, calls the API, and saves state to session for persistence
     private async Task RunSearch()
     {
         if (!skills.Any())
@@ -253,13 +270,16 @@
             Keywords = skills,
             Location = locationInput,
             RemoteOnly = remoteOnly,
-            ResultsPerProvider = 10 // Hard capped at 10 per provider
+            ResultsPerProvider = 10
         };
 
         searchResult = await JobSearchService.SearchAsync(query);
 
         if (searchResult == null)
             errorMessage = "Search failed. Please check that the API is running and try again.";
+
+        // Save search state to session so it persists if the user navigates away
+        SearchSession.SaveSearchState(searchResult, skills, locationInput, remoteOnly);
 
         isLoading = false;
     }
