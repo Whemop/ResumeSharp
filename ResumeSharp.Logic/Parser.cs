@@ -112,17 +112,29 @@ namespace ResumeSharp.Logic
         /// </summary>
         private string FindPythonDll()
         {
+            bool pythonInstallManagerInstall = false; // Flag for if python was installed from the Python Install Manager
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string pythonBaseDir = Path.Combine(localAppData, "Programs", "Python");
 
             if (!Directory.Exists(pythonBaseDir))
             {
                 Console.WriteLine($"Python installation directory not found at: {pythonBaseDir}");
-                return string.Empty;
+
+                // If python isn't found in the Programs folder, try searching in %APPDATA% directly
+                // for a PIM install.
+                pythonInstallManagerInstall = true;
+                pythonBaseDir = Path.Combine(localAppData, "Python");
+                if (!Directory.Exists(pythonBaseDir))
+                {
+                    Console.WriteLine($"Python installation directory not found at: {pythonBaseDir}");
+                    return string.Empty;
+                }
             }
 
             // Preferred versions in order - 3.11 first for Python.NET compatibility
-            var preferredVersions = new[] { "Python311", "Python310", "Python312", "Python313" };
+            var preferredVersions = (pythonInstallManagerInstall) ?
+                new[] { "pythoncore-3.11-64", "pythoncore-3.10-64", "pythoncore-3.12-64", "pythoncore-3.13-64" } : 
+                new[] { "Python311", "Python310", "Python312", "Python313" };
 
             foreach (var version in preferredVersions)
             {
