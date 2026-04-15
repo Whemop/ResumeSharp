@@ -44,7 +44,7 @@ namespace ResumeSharp.Client.Services
         }
 
         // Loads all the resumes from the DB. Returns empty list on failure
-        public async Task<List<Resume>> GetResumeAsync()
+        public async Task<List<Resume>> GetResumesAsync()
         {
             try
             {
