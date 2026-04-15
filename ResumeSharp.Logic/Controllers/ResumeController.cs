@@ -43,6 +43,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using ResumeSharp.Logic.Services;
+using ResumeSharp.Shared.Models;
 
 namespace ResumeSharp.Logic.Controllers
 {
@@ -51,10 +52,12 @@ namespace ResumeSharp.Logic.Controllers
     public class ResumeController : ControllerBase
     {
         private readonly ResumeParserService _parserService;
+        private readonly Database _db;
 
         public ResumeController(ResumeParserService parserService)
         {
             _parserService = parserService;
+            _db = new Database();
         }
 
         /// <summary>
@@ -123,6 +126,130 @@ namespace ResumeSharp.Logic.Controllers
                     try { System.IO.File.Delete(tempPath); }
                     catch { Console.WriteLine("Could not delete temp file — will be cleaned up by OS later."); }
                 }
+            }
+        }
+
+        /// <summary>
+        /// POST api/resume/save
+        /// Saves a new resume record to the DB.
+        /// Returns the new ResumeID
+        /// </summary>
+        [HttpPost("save")]
+        public ActionResult<int> SaveResume([FromBody] Resume resume)
+        {
+            if (resume == null)
+                return BadRequest("No resume provided.");
+
+            try
+            {
+                resume.Id = null;
+                int newId = _db.InsertUpdateResume(resume);
+                return Ok(newId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"SaveResume error: {ex.Message}");
+                return StatusCode(500, $"An error occurred while saving the resume: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// GET api/resume/list
+        /// Returns all saved resumes from the DB
+        /// </summary>
+        [HttpGet("list")]
+        public ActionResult<List<Resume>> GetResumes()
+        {
+            try
+            {
+                var resumes = _db.GetResumes();
+                return Ok(resumes);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"GetResumes error: {ex.Message}");
+                return StatusCode(500, "An error occurred while loading resumes.");
+            }
+        }
+
+        /// <summary>
+        /// GET api/resume/default
+        /// Returns the current default resume, or null if none is set up.
+        /// Used by the Search page to load skills on startup
+        /// </summary>
+        [HttpGet("default")]
+        public ActionResult<Resume?> GetDefaultResume()
+        {
+            try
+            {
+                var resume = _db.GetDefaultResume();
+                return Ok(resume);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"GetDefaultResume error: {ex.Message}");
+                return StatusCode(500, "An error occurred while loading the default resume.");
+            }
+        }
+
+        /// <summary>
+        /// PUT api/resume/{id}
+        /// Updates a resume's name and/or skills.
+        /// </summary>
+        [HttpPut("{id}")]
+        public ActionResult UpdateResume(int id, [FromBody] Resume resume)
+        {
+            if (resume == null)
+                return BadRequest("No resume provided.");
+
+            try
+            {
+                resume.Id = id;
+                _db.InsertUpdateResume(resume);
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"UpdateResume error: {ex.Message}");
+                return StatusCode(500, "An error occurred while updating the resume.");
+            }
+        }
+
+        /// <summary>
+        /// PUT api/resume/{id}/default
+        /// Sets the specified resume as the default and clears IsDefault on all others
+        /// </summary>
+        [HttpPut("{id}/default")]
+        public ActionResult SetDefaultResume(int id)
+        {
+            try
+            {
+                _db.SetDefaultResume(id);
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"SetDefaultResume error: {ex.Message}");
+                return StatusCode(500, "An error occurred while setting the default resume.");
+            }
+        }
+
+        /// <summary>
+        /// DELETE api/resume/{id}
+        /// Deletes a resume by ID
+        /// </summary>
+        [HttpDelete("{id}")]
+        public ActionResult DeleteResume(int id)
+        {
+            try
+            {
+                _db.DeleteResumeByID(id);
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"DeleteResume error: {ex.Message}");
+                return StatusCode(500, "An error occurred while deleting the resume.");
             }
         }
     }

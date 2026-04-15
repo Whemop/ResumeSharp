@@ -33,14 +33,16 @@ namespace ResumeSharp.Client.Services
         // This persists for the session but is not saved to the DB
         public HashSet<string> TrackedJobKeys { get; private set; } = new();
 
-        public void SaveSearchState(JobSearchResult? result, List<string> skills, string location, bool remoteOnly)
+        public List<string> LastResumeSkills { get; private set; } = new();
+
+        public void SaveSearchState(JobSearchResult? result, List<string> skills, string location, bool remoteOnly, List<string> resumeSkills)
         {
             LastSearchResult = result;
             LastSearchSkills = new List<string>(skills);
             LastSearchLocation = location;
             LastSearchRemoteOnly = remoteOnly;
+            LastResumeSkills = new List<string>(resumeSkills);
         }
-
         public void AddTrackedJob(string title, string company)
         {
             TrackedJobKeys.Add($"{title}|{company}");

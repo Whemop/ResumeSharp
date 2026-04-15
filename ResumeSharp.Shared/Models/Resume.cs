@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace ResumeSharp.Shared.Models
+﻿namespace ResumeSharp.Shared.Models
 {
     public class Resume
     {
@@ -14,5 +11,6 @@ namespace ResumeSharp.Shared.Models
         public List<string>? Projects { get; set; }
         public List<string>? Awards { get; set; }
         public List<string>? Experiences { get; set; }
+        public bool IsDefault { get; set; } = false;
     }
 }

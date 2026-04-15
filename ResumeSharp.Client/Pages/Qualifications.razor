@@ -1,55 +1,33 @@
 ﻿@* ============================================================
    Qualifications.razor — Route: /qualifications
-   
+
    Purpose:
-   Allows users to manage their resume in three ways:
-   1. Manual Form — fill out resume sections by hand
-   2. Upload Resume — upload a PDF/DOCX/DOC/TXT file to be
-      parsed by the Python parser via the Logic API
-   3. Resume History / Modify — view and edit previous resumes
-   
-   Current State (Temporary / In Progress):
-   - The Manual Form section is a UI prototype. The submit
-     handlers currently just print debug output to the page.
-   - The Upload section is a minimal implementation for testing
-     the parser pipeline. It will be replaced by a teammate's
-     more complete implementation.
-   - The Modify/History section is a placeholder and has no
-     functionality yet.
-   
+   Allows users to upload resumes and manage them. Parsed skills
+   are saved to the DB and can be edited per resume. One resume
+   can be marked as the default, whose skills will be used on
+   the Search page automatically.
+
    Services Used:
-   - ResumeParserClientService: Sends the uploaded file to the
-     Logic API and returns extracted skills. Also used to poll
-     parser readiness on page load.
-   - ResumeSessionService: Stores parsed skills in memory so
-     they persist across page navigation
-   
-   TODO (DB Integration):
-   - OnSubmit: Save the completed ResumeForm to the DB
-   - addEducation / addExperience / addSkills: Save individual
-     sections to the DB incrementally
-   - HandleFileUpload: After parsing, save the returned skills
-     to the DB tied to the uploaded resume record
-   - Modify/History section: Load previous resumes from the DB
-     and allow editing
+   - ResumeParserClientService: Parses uploaded files via Logic API
+   - ResumeClientService: Handles all resume DB operations via Logic API
+   - DialogService: Confirmation dialogs for destructive actions
    ============================================================ *@
 
 @page "/qualifications"
 @using ResumeSharp.Shared.Models
 @using ResumeSharp.Client.Services
 @inject ResumeParserClientService ParserClientService
-@inject ResumeSessionService SessionService
+@inject ResumeClientService ResumeService
+@inject DialogService DialogService
 @inject IJSRuntime JS
 
 <PageTitle>Qualifications</PageTitle>
 
 <div class="rz-mb-8">
     <RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin-bottom: 0.25rem;">Manage Resume</RadzenText>
-    <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Upload and manage resumes, or add individual qualifications manually.</RadzenText>
+    <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Upload and manage resumes and their parsed skills.</RadzenText>
 </div>
 
-@* Show a subtle loading indicator while the parser initializes.
-   The upload button is disabled until ready — other page content is fully accessible. *@
 @if (checkingParser)
 {
     <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" class="rz-mb-4">
@@ -58,56 +36,47 @@
 }
 
 <RadzenStack class="rz-m-3">
-    @* Action selector cards — clicking one shows the corresponding section below *@
+
+    @* ---- ACTION SELECTOR ---- *@
     <RadzenCard Variant="Variant.Outlined">
-        <RadzenText TextStyle="TextStyle.DisplayH5" class="rz-mb-6"><strong>Select Action</strong></RadzenText>
+        <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 700;" class="rz-mb-4"><strong>Select Action</strong></RadzenText>
         <RadzenRow>
-            <RadzenColumn Size="12" SizeMD="4" Visible=manualActive>
-                <RadzenCard Variant="Variant.Filled" @onclick="OnManualClick" Style="cursor: pointer; height: 100%">
-                    <RadzenText TextStyle="TextStyle.H6">Manually Form</RadzenText>
-                    <div class="rz-text-align-center"><RadzenIcon Icon="book_2" Style="--rz-icon-size: 4rem" /></div>
-                    <RadzenText TextStyle="TextStyle.Subtitle2">Fill out the resume form manually.</RadzenText>
-                </RadzenCard>
-            </RadzenColumn>
-            <RadzenColumn Size="12" SizeMD="@(manualActive ? 4 : 6)">
+            <RadzenColumn Size="12" SizeMD="6">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnUploadClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Upload Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Upload" Style="--rz-icon-size: 4rem" /></div>
-                    <RadzenText TextStyle="TextStyle.Subtitle2">Select to upload a resume.</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Subtitle2">Upload a PDF, DOCX, DOC, or TXT file to parse and save.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
 			<RadzenColumn Size="12" SizeMD="@(manualActive ? 4 : 6)">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnModifyClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Resume History / Modify Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Database" Style="--rz-icon-size: 4rem" /></div>
-                    <RadzenText TextStyle="TextStyle.Subtitle2">See and modify previous resumes.</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Subtitle2">View, rename, set default, and edit skills on your saved resumes.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
         </RadzenRow>
     </RadzenCard>
 
-
-    @* ---- MANUAL ENTRY SECTION ---- *@
-	@* ---- CURRENTLY DISABLED   ---- *@
-    <RadzenStack Visible="@showManual" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap" Gap="1rem" Style="width: 100%">
-
-
-    </RadzenStack>
-
-    @* ---- UPLOAD SECTION ----
-         The core integration point is HandleFileUpload — it calls the parser
-         API and stores results in ResumeSessionService. *@
-    <RadzenStack Visible="@showUpload" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Gap="1rem" Style="width: 100%;">
+    @* ---- UPLOAD SECTION ---- *@
+    <RadzenStack Visible="@showUpload" Orientation="Orientation.Vertical" Gap="1rem" Style="width: 100%;">
         <RadzenCard Style="width: 100%;">
             <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.5rem;">Upload Resume</RadzenText>
             <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Supported formats: PDF, DOCX, DOC, TXT</RadzenText>
 
-            @* Hidden file input triggered programmatically via TriggerFilePicker *@
             <InputFile OnChange="HandleFileUpload" accept=".pdf,.docx,.doc,.txt" style="display: none;" id="resumeFileInput" />
 
-            @* Disabled until the parser finishes initializing *@
-            <RadzenButton Text="Choose File" Icon="upload" ButtonStyle="ButtonStyle.Primary"
-                          Size="ButtonSize.Large" Click="TriggerFilePicker" Disabled="checkingParser" />
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="1rem" AlignItems="AlignItems.Center">
+                <RadzenButton Text="Choose File" Icon="upload" ButtonStyle="ButtonStyle.Primary"
+                              Size="ButtonSize.Large" Click="TriggerFilePicker" Disabled="checkingParser" />
+
+                @* Save to DB — only shown after a successful parse *@
+                @if (pendingSkills.Any())
+                {
+                    <RadzenButton Text="Save to DB" Icon="save" ButtonStyle="ButtonStyle.Success"
+                                  Size="ButtonSize.Large" Click="SaveResumeToDB" IsBusy="isSaving" />
+                }
+            </RadzenStack>
 
             @if (!string.IsNullOrEmpty(uploadedFileName))
             {
@@ -115,6 +84,7 @@
                     Selected: <strong>@uploadedFileName</strong>
                 </RadzenText>
             }
+
             @if (isParsing)
             {
                 <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="margin-top: 1rem;">
@@ -122,320 +92,402 @@
                     <RadzenText>Parsing resume...</RadzenText>
                 </RadzenStack>
             }
+
             @if (parseError)
             {
                 <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" Style="margin-top: 1rem;">
                     Failed to parse resume. Please check the file and try again.
                 </RadzenAlert>
             }
+
+            @if (saveSuccess)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Success" ShowIcon="true" Style="margin-top: 1rem;">
+                    Resume saved successfully. View and edit it in the Resume History section.
+                </RadzenAlert>
+            }
         </RadzenCard>
 
-        @* Shows parsed skills after upload. User can remove incorrect skills here before they
-           appear on the Search page. This removal is currently in-memory only.
-           TODO: Once DB is implemented, removals should persist and be tied to the resume record. *@
-        @if (SessionService.ParsedSkills.Any())
+        @* Parsed skills preview — shown after parse, before saving *@
+        @if (pendingSkills.Any())
         {
             <RadzenCard Style="width: 100%;">
                 <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Parsed Skills</RadzenText>
-                <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Remove any skills the parser picked up incorrectly. The remaining skills will appear on the Search page.</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">
+                    Review and remove any skills the parser picked up incorrectly before saving.
+                </RadzenText>
+
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="rz-mb-4">
+                    <RadzenTextBox @bind-Value="newSkillInput" Placeholder="Add a skill manually..."
+                                   Style="width: 260px;" @onkeydown="HandleSkillKeyDown" />
+                    <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary" Click="AddPendingSkill" />
+                </RadzenStack>
+
                 <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-                    @foreach (var skill in SessionService.ParsedSkills)
+                    @foreach (var skill in pendingSkills.ToList())
                     {
+                        var capturedSkill = skill;
                         <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
-                            @skill
+                            @capturedSkill
                             <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                          Click="@(() => SessionService.RemoveParsedSkill(skill))"
+                                          Click="@(() => pendingSkills.Remove(capturedSkill))"
                                           Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
                         </span>
                     }
                 </div>
-                
-				<RadzenTextBox Placeholder="Add missing skill" @bind-Value="@additionalSkill" />
-				<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
-							  Click="@(() => SessionService.AddMissingSkill(additionalSkill))" />
-				<RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
-							  Size="ButtonSize.Medium" Click="@(() => SessionService.ClearParsedSkills())"
-							  Style="margin-top: 1rem;" />
-				<br />
-				<br />
-				<RadzenButton Text="Upload to Database" Icon="Upload" ButtonStyle="ButtonStyle.Primary"
-								Size="ButtonSize.Large" Click=@uploadToDB />
+
+                <RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
+                              Size="ButtonSize.Small" Click="@(() => pendingSkills.Clear())"
+                              Style="margin-top: 1rem;" />
             </RadzenCard>
         }
     </RadzenStack>
 
-    @* ---- MODIFY/HISTORY SECTION ----
-         TODO: This section is not yet implemented.
-         When DB is ready, load the user's previously saved resumes here,
-         allow editing of individual fields, and allow deletion of resumes.
-         Also implement skill management per resume here — users should be
-         able to permanently remove skills tied to a specific resume. *@
-    <RadzenStack Visible="@showModify" Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap">
-        <RadzenCard Style="width: 100%">
-			@* If no resumes are loaded from DB *@
-			<RadzenText Visible="@(!resumes.Any())" TextStyle="TextStyle.DisplayH6" >
-				No saved resumes detected. Please upload a resume to modify first.
-			</RadzenText>
-			
-			@* Accordian list to select which saved resume to edit *@
-			<RadzenAccordion Visible="@(resumes.Any())" >
-				<Items>
-					@foreach (var resume in resumes)
-					{
-						@* This should identify each accordian selection by the resume ID *@
-						<RadzenAccordionItem Text=@("Resume ID; " + resume.Id.ToString())>
-							
-							@* Each Card in this stack should allow the modification of a diferent component of the resume object *@
-							<RadzenStack Orientation="Orientation.Vertical" AlignItems="AlignItems.Start" Wrap="FlexWrap.Wrap">
-								@* --- Name --- *@
-								<RadzenCard Style="width: 100%">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Name</RadzenText>
-									<RadzenTextBox @bind-Value=@resume.Name Style="width: 100%" Placeholder="[Name]" />
-								</RadzenCard>
-								@* --- Address --- *@
-								<RadzenCard Style="width: 100%">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Address</RadzenText>
-									<RadzenTextBox @bind-Value=@resume.Address Style="width: 100%" Placeholder="[Address]" />
-								</RadzenCard>
-								@* --- Email --- *@
-								<RadzenCard Style="width: 100%">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Email</RadzenText>
-									<RadzenTextBox @bind-Value=@resume.Email Style="width: 100%" Placeholder="[Email]" />
-								</RadzenCard>
-								@* --- Phone Number --- *@
-								<RadzenCard Style="width: 100%">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Phone Number</RadzenText>
-									<RadzenTextBox @bind-Value=@resume.PhoneNumber Style="width: 100%" Placeholder="[Phone Number]" />
-								</RadzenCard>
-								@* --- Skills --- *@
-								<RadzenCard Style="width: 100%;">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Skills:</RadzenText>
-									<RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Add or remove Skills.</RadzenText>
-									<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-										@if (resume.Skills != null && resume.Skills.Any())
-										{
-											@foreach (var skill in resume.Skills)
-											{
-												<span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
-													@skill
-													<RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-																  Click="@(() => resume.Skills.Remove(skill))"
-																  Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
-												</span>
-											}
-										}
-									</div>
-									<RadzenTextBox Placeholder="Add missing skill" @bind-Value="@additionalSkill" />
-									<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
-												  Click="@(() => AddKeywordToResume(resume.Skills, additionalSkill))" />
-								</RadzenCard>
-								@* --- Projects --- *@
-								<RadzenCard Style="width: 100%;">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Projects:</RadzenText>
-									<RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Add or remove Projects.</RadzenText>
-									<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-										@if (resume.Projects != null && resume.Projects.Any())
-										{
-											@foreach (var project in resume.Projects)
-											{
-												<span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
-													@project
-													<RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-																  Click="@(() => resume.Projects.Remove(project))"
-																  Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
-												</span>
-											}
-										}
-									</div>
-									<RadzenTextBox Placeholder="Add missing project" @bind-Value="@additionalProject" />
-									<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
-												  Click="@(() => AddKeywordToResume(resume.Projects, additionalProject))" />
-								</RadzenCard>
-								@* --- Awards --- *@
-								<RadzenCard Style="width: 100%;">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Awards:</RadzenText>
-									<RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Add or remove Awards.</RadzenText>
-									<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-										@if (resume.Awards != null && resume.Awards.Any())
-										{
-											@foreach (var award in resume.Awards)
-											{
-												<span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
-													@award
-													<RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-																  Click="@(() => resume.Awards.Remove(award))"
-																  Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
-												</span>
-											}
-										}
-									</div>
-									<RadzenTextBox Placeholder="Add missing award" @bind-Value="@additionalAward" />
-									<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
-												  Click="@(() => AddKeywordToResume(resume.Awards, additionalAward))" />
-								</RadzenCard>
-								@* --- Experience --- *@
-								<RadzenCard Style="width: 100%;">
-									<RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Experiences:</RadzenText>
-									<RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">Add or remove Experiences.</RadzenText>
-									<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-										@if (resume.Experiences != null && resume.Experiences.Any())
-										{
-											@foreach (var experience in resume.Experiences)
-											{
-												<span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
-													@experience
-													<RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-																  Click="@(() => resume.Experiences.Remove(experience))"
-																  Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
-												</span>
-											}
-										}
-									</div>
-									<RadzenTextBox Placeholder="Add missing experience" @bind-Value="@additionalExperience" />
-									<RadzenButton Text="Add Skill" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium"
-												  Click="@(() => AddKeywordToResume(resume.Experiences, additionalExperience))" />
-								</RadzenCard>
-								<RadzenButton Text="Update Resume" Icon="Add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large"
-												Click="@(() => UpdateResume(resume))" />
-							</RadzenStack>
-						</RadzenAccordionItem>
-					}
-				</Items>
-			</RadzenAccordion>
-		</RadzenCard>
+    @* ---- MODIFY/HISTORY SECTION ---- *@
+    <RadzenStack Visible="@showModify" Orientation="Orientation.Vertical" Gap="1rem" Style="width: 100%;">
+        @if (isLoadingResumes)
+        {
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenProgressBarCircular ShowValue="false" Size="ProgressBarCircularSize.Small" />
+                    <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Loading resumes...</RadzenText>
+                </RadzenStack>
+            </RadzenCard>
+        }
+        else if (!resumes.Any())
+        {
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenIcon Icon="description" Style="font-size: 2rem; opacity: 0.6;" />
+                    <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">
+                        No resumes saved yet. Upload a resume to get started.
+                    </RadzenText>
+                </RadzenStack>
+            </RadzenCard>
+        }
+        else
+        {
+            @* Each resume is shown as an accordion item. The default resume is highlighted. *@
+            <RadzenPanelMenu Multiple="false">
+                @foreach (var resume in resumes)
+                {
+                    @* Accordion header — shows name, default badge, and action buttons *@
+                    <RadzenPanelMenuItem>
+                        <Template>
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
+                                         JustifyContent="JustifyContent.SpaceBetween" Style="width: 100%; padding: 0.25rem 0;">
+
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem">
+                                    @* Highlight the default resume with a star icon *@
+                                    @if (resume.IsDefault)
+                                    {
+                                        <RadzenIcon Icon="star" Style="color: var(--rz-warning);" />
+                                        <RadzenBadge Text="Default" BadgeStyle="BadgeStyle.Success" />
+                                    }
+                                    else
+                                    {
+                                        <RadzenIcon Icon="description" Style="opacity: 0.5;" />
+                                    }
+                                    <RadzenText TextStyle="TextStyle.Subtitle1" Style="font-weight: 600; margin: 0;">
+                                        @resume.Name
+                                    </RadzenText>
+                                </RadzenStack>
+
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" @onclick:stopPropagation="true">
+                                    @if (!resume.IsDefault)
+                                    {
+                                        <RadzenButton Text="Set Default" Icon="star" ButtonStyle="ButtonStyle.Secondary"
+                                                      Size="ButtonSize.Small" Click="@(() => SetDefault(resume))" />
+                                    }
+                                    <RadzenButton Text="Save" Icon="save" ButtonStyle="ButtonStyle.Primary"
+                                                  Size="ButtonSize.Small" Click="@(() => SaveResumeChanges(resume))" />
+                                    <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger"
+                                                  Size="ButtonSize.Small" Click="@(() => ConfirmDeleteResume(resume))" />
+                                </RadzenStack>
+                            </RadzenStack>
+                        </Template>
+
+                        @* Accordion body — resume name edit and skills management *@
+                        <ChildContent>
+                            <RadzenCard Variant="Variant.Outlined" Style="margin: 0.5rem 0 1rem 1rem;">
+
+                                @* Rename field *@
+                                <RadzenFormField Text="Resume Name" Style="width: 300px; margin-bottom: 1.25rem;">
+                                    <RadzenTextBox Value="@resume.Name"
+                                                   ValueChanged="@((string val) => resume.Name = val)" />
+                                </RadzenFormField>
+
+                                @* Skills section *@
+                                <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.5rem; opacity: 0.7;">Skills</RadzenText>
+
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="rz-mb-3">
+                                    <RadzenTextBox @bind-Value="@addSkillInputs[resume.Id ?? 0]"
+                                                   Placeholder="Add a skill..."
+                                                   Style="width: 220px;"
+                                                   @onkeydown="@(e => HandleModifySkillKeyDown(e, resume))" />
+                                    <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary"
+                                                  Size="ButtonSize.Small" Click="@(() => AddSkillToResume(resume))" />
+                                </RadzenStack>
+
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                                    @foreach (var skill in resume.Skills?.ToList() ?? new())
+                                    {
+                                        var capturedSkill = skill;
+                                        var capturedResume = resume;
+                                        <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
+                                            @capturedSkill
+                                            <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => RemoveSkillFromResume(capturedResume, capturedSkill))"
+                                                          Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
+                                        </span>
+                                    }
+                                </div>
+                            </RadzenCard>
+                        </ChildContent>
+                    </RadzenPanelMenuItem>
+                }
+            </RadzenPanelMenu>
+        }
     </RadzenStack>
 
 </RadzenStack>
 
-
-
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" class="rz-mt-4">@errorMessage</RadzenAlert>
+}
 
 @code {
-	private bool manualActive = false;
+    // ---- Section visibility ----
+    private bool showUpload = false;
+    private bool showModify = false;
 
-	// Tracks which section is currently visible
-	private bool showManual = false;
-	private bool showUpload = false;
-	private bool showModify = false;
+    // ---- Parser state ----
+    private bool parserReady = false;
+    private bool checkingParser = true;
 
+    // ---- Upload state ----
+    private string uploadedFileName = string.Empty;
+    private bool isParsing = false;
+    private bool isSaving = false;
+    private bool parseError = false;
+    private bool saveSuccess = false;
 
-	// Temporarily hold a list element to add manually
-	private string additionalSkill = "";
-	private string additionalProject = "";
-	private string additionalAward = "";
-	private string additionalExperience = "";
+    // Skills parsed from the most recent upload, pending save to DB
+    private List<string> pendingSkills = new();
+    private string newSkillInput = string.Empty;
 
-	// Upload state tracking
-	private string uploadedFileName = string.Empty;
-	private bool isParsing = false;
-	private bool parseError = false;
+    // ---- Modify state ----
+    private List<Resume> resumes = new();
+    private bool isLoadingResumes = false;
+    private string? errorMessage = null;
 
-	// Parser readiness state — upload button is disabled until parser is ready
-	private bool parserReady = false;
-	private bool checkingParser = true;
+    // Per-resume skill add input boxes — keyed by ResumeID
+    private Dictionary<int, string> addSkillInputs = new();
 
-	// List of resumes from DB
-	// TODO: get list from DB
-	List<Resume> resumes = new();
-
-	// Poll the Logic API on page load until the Python parser reports ready.
-	// Only the upload button is disabled during this time — the rest of the page is accessible.
-	protected override async Task OnInitializedAsync()
-	{
-		while (!parserReady)
-		{
-			parserReady = await ParserClientService.IsParserReadyAsync();
-			if (!parserReady)
-				await Task.Delay(3000); // Check every 3 seconds
-		}
-		checkingParser = false;
-	}
-
-	// Programmatically triggers the hidden file input via JavaScript
-	private async Task TriggerFilePicker()
-	{
-		await JS.InvokeVoidAsync("eval", "document.getElementById('resumeFileInput').click()");
-	}
-
-	// Handles file selection — sends file to the parser API and stores skills in session
-	private async Task HandleFileUpload(InputFileChangeEventArgs e)
-	{
-		var file = e.File;
-		if (file == null) return;
-
-		uploadedFileName = file.Name;
-		isParsing = true;
-		parseError = false;
-		StateHasChanged(); // Force UI update to show loading state before async work begins
-
-		try
-		{
-			// Stream file to the parser API (max 10MB)
-			using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-			var skills = await ParserClientService.ParseResumeAsync(stream, file.Name);
-
-			if (skills.Any())
-				// TODO: When DB is ready, save skills here tied to the resume record
-				// For now, stores in memory via ResumeSessionService
-				SessionService.SetParsedSkills(skills);
-			else
-				parseError = true;
-		}
-		catch
-		{
-			parseError = true;
-		}
-		finally
-		{
-			isParsing = false;
-			StateHasChanged();
-		}
-	}
-
-	// TODO
-	// Save uploaded resume to DB
-	void uploadToDB()
-	{
-
-	}
-
-	// Save resume updates to DB
-	void UpdateResume(Resume resume)
-	{
-		// Presumable some method like:
-		// database.updateResumeByID(resume.Id, resume);
-		// or
-		// 
-	}
-
-	// Adds an element to a resume list, creates list if currently null
-	void AddKeywordToResume(List<string>? list, string skill)
-	{
-		if (list == null)			list = new();
-		if (!list.Contains(skill))	list.Add(skill);
-	}
-
-    // Section visibility handlers — only one section shows at a time
-    void OnManualClick()
+    protected override async Task OnInitializedAsync()
     {
-        showUpload = false;
-        showModify = false;
-        showManual = true;
+        while (!parserReady)
+        {
+            parserReady = await ParserClientService.IsParserReadyAsync();
+            if (!parserReady)
+                await Task.Delay(3000);
+        }
+        checkingParser = false;
     }
 
-    void OnUploadClick()
+    private async Task TriggerFilePicker()
     {
-        showManual = false;
+        await JS.InvokeVoidAsync("eval", "document.getElementById('resumeFileInput').click()");
+    }
+
+    // Parses the uploaded file — does NOT save to DB yet
+    private async Task HandleFileUpload(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+
+        uploadedFileName = file.Name;
+        isParsing = true;
+        parseError = false;
+        saveSuccess = false;
+        pendingSkills.Clear();
+        StateHasChanged();
+
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var skills = await ParserClientService.ParseResumeAsync(stream, file.Name);
+
+            if (skills.Any())
+                pendingSkills = skills;
+            else
+                parseError = true;
+        }
+        catch
+        {
+            parseError = true;
+        }
+        finally
+        {
+            isParsing = false;
+            StateHasChanged();
+        }
+    }
+
+    // Saves the pending parsed resume to the DB
+    private async Task SaveResumeToDB()
+    {
+        isSaving = true;
+        saveSuccess = false;
+        errorMessage = null;
+        StateHasChanged();
+
+        var resume = new Resume
+        {
+            Name = Path.GetFileNameWithoutExtension(uploadedFileName),
+            Skills = new List<string>(pendingSkills),
+            IsDefault = !resumes.Any() // Auto-set as default if first resume
+        };
+
+        var newId = await ResumeService.SaveResumeAsync(resume);
+
+        if (newId >= 0)
+        {
+            saveSuccess = true;
+            pendingSkills.Clear();
+            uploadedFileName = string.Empty;
+        }
+        else
+        {
+            errorMessage = "Failed to save resume. Please try again.";
+        }
+
+        isSaving = false;
+        StateHasChanged();
+    }
+
+    private void AddPendingSkill()
+    {
+        var trimmed = newSkillInput.Trim();
+        if (!string.IsNullOrEmpty(trimmed) && !pendingSkills.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+            pendingSkills.Add(trimmed);
+        newSkillInput = string.Empty;
+    }
+
+    private void HandleSkillKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddPendingSkill();
+    }
+
+    // ---- Section handlers ----
+
+    private void OnUploadClick()
+    {
         showModify = false;
         showUpload = true;
     }
 
-    void OnModifyClick()
+    private async Task OnModifyClick()
     {
-        showManual = false;
         showUpload = false;
         showModify = true;
+        await LoadResumes();
     }
 
-   
+    private async Task LoadResumes()
+    {
+        isLoadingResumes = true;
+        errorMessage = null;
+        resumes = await ResumeService.GetResumesAsync();
+
+        addSkillInputs.Clear();
+        foreach (var r in resumes)
+            addSkillInputs[r.Id ?? 0] = string.Empty;
+
+        isLoadingResumes = false;
+    }
+
+    // ---- Modify section handlers ----
+
+    private async Task SaveResumeChanges(Resume resume)
+    {
+        errorMessage = null;
+        var success = await ResumeService.UpdateResumeAsync(resume);
+        if (!success)
+            errorMessage = $"Failed to save changes to \"{resume.Name}\". Please try again.";
+    }
+
+    private async Task SetDefault(Resume resume)
+    {
+        errorMessage = null;
+        var success = await ResumeService.SetDefaultResumeAsync(resume.Id ?? 0);
+        if (success)
+        {
+            foreach (var r in resumes)
+                r.IsDefault = r.Id == resume.Id;
+            StateHasChanged();
+        }
+        else
+        {
+            errorMessage = "Failed to set default resume. Please try again.";
+        }
+    }
+
+    private void AddSkillToResume(Resume resume)
+    {
+        var key = resume.Id ?? 0;
+        if (!addSkillInputs.ContainsKey(key)) return;
+        var trimmed = addSkillInputs[key].Trim();
+        if (string.IsNullOrEmpty(trimmed)) return;
+
+        resume.Skills ??= new();
+        if (!resume.Skills.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+            resume.Skills.Add(trimmed);
+
+        addSkillInputs[key] = string.Empty;
+    }
+
+    private void HandleModifySkillKeyDown(KeyboardEventArgs e, Resume resume)
+    {
+        if (e.Key == "Enter") AddSkillToResume(resume);
+    }
+
+    private void RemoveSkillFromResume(Resume resume, string skill)
+    {
+        resume.Skills?.Remove(skill);
+    }
+
+    private async Task ConfirmDeleteResume(Resume resume)
+    {
+        var confirmed = await DialogService.Confirm(
+            $"Are you sure you want to delete \"{resume.Name}\"? This cannot be undone.",
+            "Delete Resume",
+            new ConfirmOptions
+            {
+                OkButtonText = "Delete",
+                CancelButtonText = "Cancel"
+            });
+
+        if (confirmed == true)
+            await DeleteResume(resume);
+    }
+
+    private async Task DeleteResume(Resume resume)
+    {
+        if (resume.Id == null) return;
+        errorMessage = null;
+        var success = await ResumeService.DeleteResumeAsync(resume.Id.Value);
+        if (success)
+        {
+            resumes.Remove(resume);
+            // Clear the input dict entry for this resume
+            addSkillInputs.Remove(resume.Id.Value);
+            StateHasChanged();
+        }
+        else
+        {
+            errorMessage = "Failed to delete resume. Please try again.";
+        }
+    }
 }
