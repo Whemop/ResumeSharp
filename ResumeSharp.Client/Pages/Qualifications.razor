@@ -48,7 +48,7 @@
                     <RadzenText TextStyle="TextStyle.Subtitle2">Upload a PDF, DOCX, DOC, or TXT file to parse and save.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
-            <RadzenColumn Size="12" SizeMD="6">
+			<RadzenColumn Size="12" SizeMD="@(manualActive ? 4 : 6)">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnModifyClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Resume History / Modify Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Database" Style="--rz-icon-size: 4rem" /></div>
