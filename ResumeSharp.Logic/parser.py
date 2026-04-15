@@ -47,6 +47,34 @@ except ImportError:
      - from spire.doc import Document
      
 """
+def extract_page_text(page):
+    # Get page height and width
+    page_height = page.height
+    page_width = page.width
+
+    # Used to extract individual words along with their exact coordinates from a PDF page
+    word_list = page.extract_words()
+    # How far to search the page
+    search_distance = page_width * 0.45
+    # x0 represents the distance from the left hand side of the page
+    word_distance = sorted(word["x0"] for word in word_list if word["x0"] <= search_distance)
+
+    # Find large gaps
+    p = max(zip(word_distance, word_distance[1:]), key=lambda x: x[1] - x[0])
+    result = (p, p[1] - p[0])
+    if result[1] < 25 or result[0] is None:
+        return page.extract_text()
+
+    # Get middle point of gap and split between sidebar and body
+    boundary = (result[0][0] + result[0][1]) / 2.0
+    body_text = page.crop((boundary, 0, page_width, page_height)).extract_text()
+    sidebar_text = page.crop((0, 0, boundary, page_height)).extract_text()
+    sidebar_text = re.sub(r"\(cid:\d+\)", "", sidebar_text)
+
+    # Sidebar first, then body — downstream parsers see name/contact/skills
+    parts = [text for text in (sidebar_text, body_text)]
+    return "\n".join(parts)
+
 def extract_resume_file(resume_path):
     allowed_extension = {".pdf", ".docx", ".doc", ".txt"}
 
@@ -82,7 +110,7 @@ def extract_resume_file(resume_path):
             file_contents = ""
             for page in reader.pages:
                 # Case Error: New extraction to handle if there is a sidebar PDF
-                text = page.extract_text()
+                text = extract_page_text(page)
                 if text:
                     file_contents += text + "\n"
             if not file_contents:
