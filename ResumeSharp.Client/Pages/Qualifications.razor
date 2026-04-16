@@ -347,7 +347,7 @@
         {
             Name = Path.GetFileNameWithoutExtension(uploadedFileName),
             Skills = new List<string>(pendingSkills),
-            IsDefault = !resumes.Any() // Auto-set as default if first resume
+            IsDefault = false // Server decides based on whether any resumes exist
         };
 
         var newId = await ResumeService.SaveResumeAsync(resume);

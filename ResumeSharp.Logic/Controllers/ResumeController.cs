@@ -143,6 +143,11 @@ namespace ResumeSharp.Logic.Controllers
             try
             {
                 resume.Id = null;
+
+                // If no resumes exist yet, auto-set this one as default
+                var existing = _db.GetResumes();
+                resume.IsDefault = !existing.Any();
+
                 int newId = _db.InsertUpdateResume(resume);
                 return Ok(newId);
             }
