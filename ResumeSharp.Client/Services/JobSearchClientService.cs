@@ -56,5 +56,32 @@ namespace ResumeSharp.Client.Services
                 return null;
             }
         }
+
+        /// <summary>
+        /// Checks whether any job search providers have API keys configured.
+        /// Returns true if at least one provider is configured, false if none are.
+        /// </summary>
+        public async Task<bool> AnyProvidersConfiguredAsync()
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync("api/jobsearch/providers");
+                response.EnsureSuccessStatusCode();
+                var providers = await response.Content.ReadFromJsonAsync<List<ProviderStatus>>();
+                return providers?.Any(p => p.IsConfigured) ?? false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Provider check error: {ex.Message}");
+                return true; // Assume configured on failure to avoid false warnings
+            }
+        }
+
+        // Local model for deserializing the providers endpoint response
+        private class ProviderStatus
+        {
+            public string Name { get; set; } = string.Empty;
+            public bool IsConfigured { get; set; }
+        }
     }
 }

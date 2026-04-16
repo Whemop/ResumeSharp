@@ -3,6 +3,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<UserSecretsId>7727d039-36b0-40d8-85c1-287b00002da0</UserSecretsId>
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Remove="Database\Tools\**" />
@@ -11,6 +12,7 @@
 		<None Remove="Database\Tools\**" />
 	</ItemGroup>
 	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="6.0.1" />
 		<PackageReference Include="System.Data.SQLite" Version="2.0.3" />
 		<PackageReference Include="SourceGear.sqlite3" Version="3.50.4.5" />
 	</ItemGroup>

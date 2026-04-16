@@ -34,12 +34,20 @@
     <RadzenText TextStyle="TextStyle.Subtitle1" Style="opacity: 0.7;">Add your skills and qualifications to find matching jobs.</RadzenText>
 </div>
 
-@* Show a subtle info banner while the parser initializes.
-   Only the Search button is disabled — the rest of the page is fully accessible. *@
+@* Parser startup banner — only the Search button is disabled during this time *@
 @if (checkingParser)
 {
     <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" class="rz-mb-4">
         The job search engine is starting up. Search will be available shortly...
+    </RadzenAlert>
+}
+
+@* No API keys banner — shown if none of the job search providers are configured *@
+@if (noProvidersConfigured)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" ShowIcon="true" class="rz-mb-4">
+        No API keys are configured. Job search will return no results. Add your API keys to
+        <strong>appsettings.json</strong> or User Secrets and restart the Logic API.
     </RadzenAlert>
 }
 
@@ -48,8 +56,8 @@
         <RadzenColumn Size="12" SizeLG="6">
 
             @* ---- SKILLS FROM DEFAULT RESUME ----
-               Shown as clickable chips if a default resume exists in the DB.
-               Grayed-out chips are already in the active search list. *@
+               Shown as toggleable chips if a default resume exists in the DB.
+               Greyed-out chips are already in the active search list — clicking toggles them. *@
             @if (resumeSkills.Any())
             {
                 <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.4rem;">From Your Resume</RadzenText>
@@ -171,14 +179,19 @@
     // Active skills sent to the search API
     private List<string> skills = new();
 
-    // Skills loaded from the default resume — shown as clickable chips
+    // Skills loaded from the default resume — shown as toggleable chips
     private List<string> resumeSkills = new();
 
     private bool parserReady = false;
     private bool checkingParser = true;
+    private bool noProvidersConfigured = false;
 
     protected override async Task OnInitializedAsync()
     {
+        // Run provider check independently so it doesn't block session restore
+        // and always updates the UI when the result arrives
+        _ = CheckProvidersAsync();
+
         // Restore previous search state if available
         if (SearchSession.LastSearchResult != null)
         {
@@ -186,7 +199,6 @@
             skills = new List<string>(SearchSession.LastSearchSkills);
             locationInput = SearchSession.LastSearchLocation;
             remoteOnly = SearchSession.LastSearchRemoteOnly;
-            // Also restore resume skills so the chips still show after navigation
             resumeSkills = new List<string>(SearchSession.LastResumeSkills);
         }
         else
@@ -194,10 +206,7 @@
             // No active search — load skills from the default resume in the DB
             var defaultResume = await ResumeService.GetDefaultResumeAsync();
             if (defaultResume?.Skills != null)
-            {
                 resumeSkills = new List<string>(defaultResume.Skills);
-                // skills starts empty — user clicks chips to add them, or types manually
-            }
         }
 
         while (!parserReady)
@@ -209,7 +218,13 @@
         checkingParser = false;
     }
 
-    // Adds a resume skill chip to the active search list when clicked
+    private async Task CheckProvidersAsync()
+    {
+        noProvidersConfigured = !await JobSearchService.AnyProvidersConfiguredAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // Clicking a resume skill chip toggles it in/out of the active search list
     private void SelectParsedSkill(string skill)
     {
         if (skills.Contains(skill, StringComparer.OrdinalIgnoreCase))

@@ -10,6 +10,7 @@
    Services Used:
    - ResumeParserClientService: Parses uploaded files via Logic API
    - ResumeClientService: Handles all resume DB operations via Logic API
+   - SearchSessionService: Cleared when default resume changes
    - DialogService: Confirmation dialogs for destructive actions
    ============================================================ *@
 
@@ -49,7 +50,7 @@
                     <RadzenText TextStyle="TextStyle.Subtitle2">Upload a PDF, DOCX, DOC, or TXT file to parse and save.</RadzenText>
                 </RadzenCard>
             </RadzenColumn>
-			<RadzenColumn Size="12" SizeMD="6">
+            <RadzenColumn Size="12" SizeMD="6">
                 <RadzenCard Variant="Variant.Filled" @onclick="OnModifyClick" Style="cursor: pointer; height: 100%">
                     <RadzenText TextStyle="TextStyle.H6">Resume History / Modify Resume</RadzenText>
                     <div class="rz-text-align-center"><RadzenIcon Icon="Database" Style="--rz-icon-size: 4rem" /></div>
@@ -71,8 +72,8 @@
                 <RadzenButton Text="Choose File" Icon="upload" ButtonStyle="ButtonStyle.Primary"
                               Size="ButtonSize.Large" Click="TriggerFilePicker" Disabled="checkingParser" />
 
-                @* Save to DB — only shown after a successful parse *@
-                @if (pendingSkills.Any())
+                @* Save to DB — shown after a successful parse, even if no skills were detected *@
+                @if (!string.IsNullOrEmpty(uploadedFileName) && !isParsing && !parseError)
                 {
                     <RadzenButton Text="Save to DB" Icon="save" ButtonStyle="ButtonStyle.Success"
                                   Size="ButtonSize.Large" Click="SaveResumeToDB" IsBusy="isSaving" />
@@ -109,37 +110,50 @@
             }
         </RadzenCard>
 
-        @* Parsed skills preview — shown after parse, before saving *@
-        @if (pendingSkills.Any())
+        @* Skills card — shown after a successful parse, even if no skills were detected.
+           User can add skills manually and save to DB regardless. *@
+        @if (!string.IsNullOrEmpty(uploadedFileName) && !isParsing && !parseError)
         {
             <RadzenCard Style="width: 100%;">
                 <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 0.25rem;">Parsed Skills</RadzenText>
                 <RadzenText TextStyle="TextStyle.Body2" Style="opacity: 0.65; margin-bottom: 1rem;">
-                    Review and remove any skills the parser picked up incorrectly before saving.
+                    @if (pendingSkills.Any())
+                    {
+                        @:Review and remove any skills the parser picked up incorrectly before saving.
+                    }
+                    else
+                    {
+                        @:No skills were detected automatically. Add them manually below before saving.
+                    }
                 </RadzenText>
 
+                @* Manual skill add input *@
                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="rz-mb-4">
                     <RadzenTextBox @bind-Value="newSkillInput" Placeholder="Add a skill manually..."
                                    Style="width: 260px;" @onkeydown="HandleSkillKeyDown" />
                     <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Secondary" Click="AddPendingSkill" />
                 </RadzenStack>
 
-                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-                    @foreach (var skill in pendingSkills.ToList())
-                    {
-                        var capturedSkill = skill;
-                        <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
-                            @capturedSkill
-                            <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                          Click="@(() => pendingSkills.Remove(capturedSkill))"
-                                          Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
-                        </span>
-                    }
-                </div>
+                @* Skill chips — only shown if there are skills to display *@
+                @if (pendingSkills.Any())
+                {
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                        @foreach (var skill in pendingSkills.ToList())
+                        {
+                            var capturedSkill = skill;
+                            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: var(--rz-info); color: white; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem;">
+                                @capturedSkill
+                                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                              Click="@(() => pendingSkills.Remove(capturedSkill))"
+                                              Style="padding: 0; min-width: unset; width: 18px; height: 18px; border-radius: 999px;" />
+                            </span>
+                        }
+                    </div>
 
-                <RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
-                              Size="ButtonSize.Small" Click="@(() => pendingSkills.Clear())"
-                              Style="margin-top: 1rem;" />
+                    <RadzenButton Text="Clear All" Icon="delete" ButtonStyle="ButtonStyle.Danger"
+                                  Size="ButtonSize.Small" Click="@(() => pendingSkills.Clear())"
+                                  Style="margin-top: 1rem;" />
+                }
             </RadzenCard>
         }
     </RadzenStack>
@@ -168,18 +182,16 @@
         }
         else
         {
-            @* Each resume is shown as an accordion item. The default resume is highlighted. *@
+            @* Each resume is an accordion item. Default resume is highlighted with a star. *@
             <RadzenPanelMenu Multiple="false">
                 @foreach (var resume in resumes)
                 {
-                    @* Accordion header — shows name, default badge, and action buttons *@
                     <RadzenPanelMenuItem>
                         <Template>
                             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
                                          JustifyContent="JustifyContent.SpaceBetween" Style="width: 100%; padding: 0.25rem 0;">
 
                                 <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem">
-                                    @* Highlight the default resume with a star icon *@
                                     @if (resume.IsDefault)
                                     {
                                         <RadzenIcon Icon="star" Style="color: var(--rz-warning);" />
@@ -208,17 +220,14 @@
                             </RadzenStack>
                         </Template>
 
-                        @* Accordion body — resume name edit and skills management *@
                         <ChildContent>
                             <RadzenCard Variant="Variant.Outlined" Style="margin: 0.5rem 0 1rem 1rem;">
 
-                                @* Rename field *@
                                 <RadzenFormField Text="Resume Name" Style="width: 300px; margin-bottom: 1.25rem;">
                                     <RadzenTextBox Value="@resume.Name"
                                                    ValueChanged="@((string val) => resume.Name = val)" />
                                 </RadzenFormField>
 
-                                @* Skills section *@
                                 <RadzenText TextStyle="TextStyle.Subtitle2" Style="margin-bottom: 0.5rem; opacity: 0.7;">Skills</RadzenText>
 
                                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="rz-mb-3">
@@ -302,7 +311,8 @@
         await JS.InvokeVoidAsync("eval", "document.getElementById('resumeFileInput').click()");
     }
 
-    // Parses the uploaded file — does NOT save to DB yet
+    // Parses the uploaded file — does NOT save to DB yet.
+    // Accepts empty skills list — user can add skills manually.
     private async Task HandleFileUpload(InputFileChangeEventArgs e)
     {
         var file = e.File;
@@ -320,13 +330,13 @@
             using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
             var skills = await ParserClientService.ParseResumeAsync(stream, file.Name);
 
-            if (skills.Any())
-                pendingSkills = skills;
-            else
-                parseError = true;
+            // Always accept the result, even if no skills were found.
+            // The user can add skills manually before saving.
+            pendingSkills = skills;
         }
         catch
         {
+            // Only set parseError on actual API failure, not empty results
             parseError = true;
         }
         finally
@@ -428,7 +438,7 @@
             foreach (var r in resumes)
                 r.IsDefault = r.Id == resume.Id;
 
-            // Clear cached search state so the Search page reloads
+            // Clear cached search state so Search page reloads
             // skills from the new default resume on next visit
             SearchSession.ClearSearchState();
 
@@ -487,7 +497,6 @@
         if (success)
         {
             resumes.Remove(resume);
-            // Clear the input dict entry for this resume
             addSkillInputs.Remove(resume.Id.Value);
             StateHasChanged();
         }
