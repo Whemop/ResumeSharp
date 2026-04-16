@@ -367,9 +367,8 @@ def parse_sections(text, headers):
             sections[current_section].append(current_line)
 
     # Reformat skills in separate strings
-    if sections["skills"]:
-        skills = extract_skills(sections["skills"])
-        sections["skills"] = skills
+    if "skills" in sections.keys() and sections["skills"]:
+        sections["skills"] = extract_skills(sections["skills"])
 
     return sections
 
