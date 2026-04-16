@@ -18,6 +18,7 @@
 @using ResumeSharp.Client.Services
 @inject ResumeParserClientService ParserClientService
 @inject ResumeClientService ResumeService
+@inject SearchSessionService SearchSession
 @inject DialogService DialogService
 @inject IJSRuntime JS
 
@@ -426,6 +427,11 @@
         {
             foreach (var r in resumes)
                 r.IsDefault = r.Id == resume.Id;
+
+            // Clear cached search state so the Search page reloads
+            // skills from the new default resume on next visit
+            SearchSession.ClearSearchState();
+
             StateHasChanged();
         }
         else
